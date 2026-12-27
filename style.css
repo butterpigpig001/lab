@@ -20,7 +20,7 @@
 html, body { min-width: 320px; height: 100%; margin: 0; }
 body { overflow: hidden; }
 button, input { font: inherit; color: inherit; }
-button { min-height: 44px; border: 1px solid var(--line); border-radius: 10px; background: transparent; cursor: pointer; }
+button { min-height: 44px; border: 1px solid var(--line); border-radius: 10px; background: transparent; cursor: pointer; touch-action: manipulation; }
 button:focus-visible, input:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .app { width: min(100%, 480px); height: 100dvh; min-height: 0; margin: 0 auto; display: flex; flex-direction: column; background: var(--bg); }
 .top { flex: none; background: var(--bg); }
@@ -67,10 +67,12 @@ section h2 { margin: 0 0 14px; font-size: 20px; }
 #transfers { margin-top: 8px; }
 .transfer-row, .share-row { display: flex; min-width: 0; align-items: center; justify-content: space-between; gap: 12px; }
 .transfer-row { min-height: 68px; flex-direction: column; align-items: stretch; justify-content: flex-start; gap: 4px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+#transfers .transfer-row:last-child { border-bottom: 0; }
 .transfer-row span { display: block; width: 100%; min-width: 0; overflow-wrap: anywhere; font-size: 20px; line-height: 1.2; }
 .transfer-row strong { align-self: flex-start; max-width: 100%; color: var(--coral); font-size: 56px; font-weight: 300; line-height: 1.15; font-variant-numeric: tabular-nums; white-space: nowrap; }
 #transfers > p { margin: 16px 0; font-size: 20px; }
-#shares { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); }
+#shares { margin-top: 0; padding-top: 12px; border-top: 1px solid var(--line); }
+#shares-heading { margin: 14px 0 8px; }
 .share-row { min-height: 36px; font-size: 17px; }
 .share-row span { min-width: 0; overflow-wrap: anywhere; }
 .share-row strong { flex: none; font-variant-numeric: tabular-nums; }
@@ -87,7 +89,7 @@ section h2 { margin: 0 0 14px; font-size: 20px; }
 .input-unit > span { width: 16px; }
 #paid-fields input, #custom, #discount { width: 130px; min-height: 48px; padding: 0 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--key); text-align: right; font-variant-numeric: tabular-nums; }
 #paid-fields input::placeholder, #custom::placeholder, #discount::placeholder { color: var(--soft); }
-#paid-fields input[aria-invalid="true"], #custom[aria-invalid="true"], #discount[aria-invalid="true"] { border-color: var(--alert); }
+#paid-fields input[aria-invalid="true"], #discount[aria-invalid="true"] { border-color: var(--alert); }
 #custom-row { margin-top: 8px; }
 .discount-row { margin-top: 8px; }
 #members { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
@@ -123,4 +125,10 @@ dialog::backdrop { background: rgb(0 0 0 / 65%); }
   #page-items { padding-top: 8px; }
   #pad { padding-bottom: 6px; }
   #clear { margin-top: 12px; }
+}
+
+@media (max-height: 520px) {
+  .app.items-active .pages { overflow-y: auto; }
+  .app.items-active #page-items { height: auto; min-height: 100%; overflow: visible; }
+  .app.items-active #items { flex: none; max-height: 120px; overflow-y: auto; }
 }

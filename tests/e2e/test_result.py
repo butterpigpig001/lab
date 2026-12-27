@@ -15,6 +15,12 @@ MESSAGE = """🍽 12/27 聚餐，共 1,155 元（含服務費 10%）
 
 
 class ResultTest(AppTest):
+    def test_bill_check_on_every_page(self):
+        self.setup_result()
+        for name in ('誰有來', '餐點', '付款', '結果'):
+            self.tab(name)
+            expect(self.page.locator('#check-bill')).to_be_visible()
+
     def setup_result(self):
         self.seed(members=[{'id': '1', 'name': '小明'}, {'id': '2', 'name': '小華'}, {'id': '3', 'name': '小美'}],
                   items=[{'id': '4', 'name': '牛排', 'amount': '320', 'who': ['1']},
@@ -48,6 +54,7 @@ class ResultTest(AppTest):
 
     def test_share_line(self):
         self.setup_result()
+        self.allow_line = True
         before = self.saved()
         with self.page.expect_popup() as popup_info:
             self.page.locator('#main').click()
@@ -58,6 +65,7 @@ class ResultTest(AppTest):
 
     def test_after_share(self):
         self.setup_result()
+        self.allow_line = True
         before = self.saved()
         with self.page.expect_popup() as popup_info:
             self.page.locator('#main').click()
@@ -109,7 +117,9 @@ class ResultTest(AppTest):
         self.open(); self.tab('結果')
         expect(self.page.locator('#pending')).to_have_text('還有 1 道沒選誰吃，補齊後就會算出來。')
         expect(self.page.locator('#transfers')).to_be_empty()
+        expect(self.page.locator('#shares-heading')).to_be_hidden()
         expect(self.page.locator('#shares')).to_be_empty()
+        expect(self.page.locator('#shares')).to_be_hidden()
         expect(self.page.locator('#copy')).to_be_hidden()
         self.assertNotEqual(self.main_text(), '分享到 LINE')
 
@@ -120,5 +130,17 @@ class ResultTest(AppTest):
         self.open(); self.tab('結果')
         expect(self.page.locator('#pending')).to_be_empty()
         expect(self.page.locator('#shares')).to_contain_text('小明')
+        self.assertEqual([self.page.locator('.share-row strong').nth(i).inner_text() for i in range(3)], ['50', '50', '0'])
         self.assertEqual(self.main_text(), '分享到 LINE')
+
+    def test_storage_quota_does_not_block_sharing(self):
+        self.page.add_init_script("Object.defineProperty(Storage.prototype, 'setItem', { value() { throw new DOMException('full', 'QuotaExceededError'); } });")
+        self.open()
+        self.add('甲', '乙')
+        self.tab('餐點')
+        self.dish('100', '甲', '乙')
+        self.tab('付款')
+        self.page.locator('#payer').get_by_role('button', name='甲').click()
+        self.tab('結果')
+        expect(self.page.locator('#main')).to_have_text('分享到 LINE')
 

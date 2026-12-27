@@ -47,30 +47,28 @@ class AppTest(unittest.TestCase):
         self.errors = []
         self.context = self.browser.new_context(viewport={'width': 390, 'height': 844}, has_touch=True,
                                                 timezone_id='Asia/Taipei')
+        self.addCleanup(self.context.close)
+        self.allow_line = False
         self.page = self.context.new_page()
         self.page.set_default_timeout(5000)
         self.page.clock.install(time='2026-12-27T19:00:00+08:00')
         local_prefix = f'http://127.0.0.1:{self.port}/'
 
-        def route_line(route):
-            route.fulfill(status=200, content_type='text/html', body='<!doctype html><title>LINE test stub</title>')
-
-        self.context.route('https://line.me/**', route_line)
-
         def route_request(route):
             if route.request.url.startswith(local_prefix):
                 route.continue_()
+            elif self.allow_line and route.request.url.startswith('https://line.me/'):
+                route.fulfill(status=200, content_type='text/html', body='<!doctype html><title>LINE test stub</title>')
             else:
                 self.external.append(route.request.url)
                 route.abort()
 
-        self.page.route('**/*', route_request)
+        self.context.route('**/*', route_request)
         self.page.on('pageerror', lambda error: self.errors.append(str(error)))
 
     def tearDown(self):
         self.assertEqual(self.errors, [], f'page errors: {self.errors}')
         self.assertEqual(self.external, [], f'external requests: {self.external}')
-        self.context.close()
 
     def open(self):
         self.page.goto(f'http://127.0.0.1:{self.port}/dinner/')

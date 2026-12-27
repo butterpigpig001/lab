@@ -12,6 +12,38 @@ class ItemTests(AppTest):
         self.add('小明', '小華', '小美')
         self.tab('餐點')
 
+    def test_undo_member_deletion_after_save_keeps_typing_on_blank_item(self):
+        self.keys('320')
+        self.who('小明')
+        self.tab('誰有來')
+        self.page.get_by_role('button', name='移除小美').click()
+        self.tab('餐點')
+        self.page.locator('#save').click()
+        self.page.get_by_role('button', name='復原').click()
+        self.keys('5')
+        expect(self.page.locator('#amount')).to_have_text('5')
+
+    def test_new_item_scrolls_into_list(self):
+        state = {'members':[{'id':str(i),'name':n} for i,n in enumerate(['甲','乙','丙'],1)],
+                 'items':[{'id':str(i+4),'name':f'菜{i}','amount':'100','who':['1']} for i in range(20)],
+                 'date':'12/27','service':'none','custom':'','discount':'','multi':False,'payer':None,'paid':{},'reminders':[],'nextId':24}
+        for mode in ('amount', 'name', 'who'):
+            with self.subTest(mode=mode):
+                if mode == 'amount':
+                    self.seed(**state)
+                    self.open()
+                else:
+                    self.page.evaluate('(value) => localStorage.setItem("dinner-split", JSON.stringify(value))', state)
+                    self.page.reload()
+                self.tab('餐點')
+                if mode == 'amount': self.keys('5')
+                elif mode == 'name': self.page.locator('#dish-name').fill('牛')
+                else: self.who('甲')
+                row=self.page.locator('#items .item-row').last; listing=self.page.locator('#items').bounding_box(); box=row.bounding_box()
+                self.assertGreaterEqual(box['y'],listing['y']); self.assertLessEqual(box['y']+box['height'],listing['y']+listing['height'])
+                self.page.locator('#items').evaluate('(e)=>e.scrollTop=0'); self.keys('6')
+                self.assertEqual(self.page.locator('#items').evaluate('(e)=>e.scrollTop'),0)
+
     def test_empty(self):
         p = self.page
         expect(p.locator('#items')).to_contain_text('照著帳單，一道一道按。')
@@ -184,6 +216,7 @@ class ItemTests(AppTest):
         p.get_by_role('button', name='移除小明').click()
         p.get_by_role('button', name='復原').click()
         p.get_by_role('button', name='誰有來', exact=True).click()
+        p.wait_for_timeout(550)
         p.get_by_role('button', name='移除小明').click()
         p.get_by_role('button', name='餐點', exact=True).click()
         expect(p.locator('#items')).to_contain_text('還沒選誰吃')
@@ -229,6 +262,11 @@ class ItemTests(AppTest):
         expect(p.locator('#dish-name')).to_have_value('牛排')
         expect(p.locator('#dish-name')).to_be_focused()
         expect(p.locator('#items')).to_contain_text('牛排')
+
+    def test_enter_blurs_dish_name(self):
+        self.page.locator('#dish-name').focus()
+        self.page.keyboard.press('Enter')
+        expect(self.page.locator('#dish-name')).not_to_be_focused()
 
     def test_focus_kept(self):
         p = self.page

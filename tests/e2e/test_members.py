@@ -6,6 +6,88 @@ from base import AppTest
 
 
 class MemberTests(AppTest):
+    def test_remove_clears_stale_name_error(self):
+        self.open()
+        self.add('甲', '乙')
+        field = self.page.locator('#new-name')
+        field.fill('甲')
+        field.press('Enter')
+        expect(self.page.locator('#name-error')).to_be_visible()
+        self.page.get_by_role('button', name='移除甲').click()
+        expect(self.page.locator('#name-error')).to_be_hidden()
+
+    def test_focus_after_remove_and_reminder(self):
+        self.seed(members=[{'id': '1', 'name': '甲'}, {'id': '2', 'name': '乙'}, {'id': '3', 'name': '丙'}],
+                  items=[{'id': '4', 'name': '', 'amount': '', 'who': []}], nextId=5)
+        self.open()
+        self.tab('誰有來')
+        self.page.get_by_role('button', name='移除乙').click()
+        expect(self.page.get_by_role('button', name='移除丙')).to_be_focused()
+        self.page.wait_for_timeout(550)
+        self.page.get_by_role('button', name='移除丙').click()
+        expect(self.page.get_by_role('button', name='移除甲')).to_be_focused()
+        self.page.wait_for_timeout(550)
+        self.page.get_by_role('button', name='移除甲').click()
+        expect(self.page.locator('#title')).to_be_focused()
+
+        for action in ('不用', '一起算'):
+            with self.subTest(action=action):
+                self.page.evaluate('(value) => localStorage.setItem("dinner-split", JSON.stringify(value))', {
+                    'date': '12/27', 'members': [{'id': '1', 'name': '甲'}, {'id': '2', 'name': '乙'}, {'id': '3', 'name': '丙'}],
+                    'items': [{'id': '4', 'name': '菜', 'amount': '100', 'who': ['1', '2']}],
+                    'service': 'none', 'custom': '', 'discount': '', 'multi': False, 'payer': None,
+                    'paid': {}, 'reminders': [{'memberId': '3', 'itemIds': ['4']}], 'nextId': 5,
+                })
+                self.page.reload()
+                self.tab('誰有來')
+                self.page.get_by_role('button', name=action).click()
+                expect(self.page.locator('#title')).to_be_focused()
+
+    def test_member_form_and_duplicate_error_scroll_into_pages_view(self):
+        self.page.set_viewport_size({'width': 390, 'height': 440})
+        self.open()
+        for i in range(14):
+            field = self.page.locator('#new-name')
+            field.fill(f'名字{i}')
+            field.press('Enter')
+            expect(field).to_be_focused()
+            box = field.bounding_box()
+            pages = self.page.locator('.pages').bounding_box()
+            self.assertGreaterEqual(box['y'], pages['y'])
+            self.assertLessEqual(box['y'] + box['height'], pages['y'] + pages['height'])
+        field.fill('名字0')
+        field.press('Enter')
+        error = self.page.locator('#name-error').bounding_box()
+        pages = self.page.locator('.pages').bounding_box()
+        self.assertGreaterEqual(error['y'], pages['y'])
+        self.assertLessEqual(error['y'] + error['height'], pages['y'] + pages['height'])
+
+    def test_remove_dblclick_only_once_and_later_remove_works(self):
+        self.seed(members=[{'id': '1', 'name': '甲'}, {'id': '2', 'name': '乙'}, {'id': '3', 'name': '丙'}],
+                  items=[{'id': '4', 'name': '', 'amount': '', 'who': []}], nextId=5)
+        self.open()
+        self.assertEqual([member['name'] for member in self.saved()['members']], ['甲', '乙', '丙'])
+        before = self.saved()
+        self.tab('誰有來')
+        self.page.get_by_role('button', name='移除甲').dblclick()
+        expect(self.page.locator('#members li')).to_have_count(2)
+        self.page.get_by_role('button', name='復原').click()
+        expect(self.page.locator('#members li')).to_have_count(3)
+        self.assertEqual(self.saved(), before)
+        self.page.wait_for_timeout(550)
+        self.page.get_by_role('button', name='移除甲').click()
+        expect(self.page.locator('#members li')).to_have_count(2)
+
+    def test_dismiss_reminder_dblclick_only_dismisses_one(self):
+        self.seed(members=[{'id': '1', 'name': '甲'}, {'id': '2', 'name': '乙'}, {'id': '3', 'name': '丙'}, {'id': '4', 'name': '丁'}],
+                  items=[{'id': '5', 'name': '菜', 'amount': '100', 'who': ['1', '2']}],
+                  reminders=[{'memberId': '3', 'itemIds': ['5']}, {'memberId': '4', 'itemIds': ['5']}], nextId=6)
+        self.open()
+        self.tab('誰有來')
+        self.page.locator('.reminder').first.get_by_role('button', name='不用').dblclick()
+        expect(self.page.locator('.reminder')).to_have_count(1)
+        expect(self.page.locator('.reminder')).to_contain_text('丁還沒算進之前全部平分的 1 道')
+
     def test_first_open(self):
         self.open()
         p = self.page

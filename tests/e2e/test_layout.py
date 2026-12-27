@@ -42,6 +42,30 @@ def make_state(extreme=False):
 
 
 class LayoutTests(AppTest):
+    def test_short_item_viewport_can_scroll_to_save(self):
+        self.open_state(make_state())
+        self.tab('餐點')
+        for width, height in ((844, 390), (320, 454), (375, 568)):
+            self.page.set_viewport_size({'width': width, 'height': height})
+            self.page.locator('.pages').evaluate('(e) => e.scrollTop = e.scrollHeight')
+            box = self.page.locator('#save').bounding_box()
+            bottom = self.page.locator('.bottom').bounding_box()
+            self.assertLessEqual(box['y'] + box['height'], bottom['y'])
+            self.assertEqual(self.page.evaluate('''() => { const r=document.querySelector('#save').getBoundingClientRect();
+              return document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)?.id; }'''), 'save')
+            self.assertGreaterEqual(self.page.locator('#who').bounding_box()['height'], 48)
+            self.assertGreaterEqual(float(self.page.locator('#items').evaluate('(e) => getComputedStyle(e).minHeight.replace("px", "")')), 48)
+        self.page.set_viewport_size({'width': 375, 'height': 568})
+        self.open_state(make_state(extreme=True))
+        self.tab('餐點')
+        self.page.locator('.pages').evaluate('(e) => e.scrollTop = e.scrollHeight')
+        box = self.page.locator('#save').bounding_box()
+        bottom = self.page.locator('.bottom').bounding_box()
+        self.assertLessEqual(box['y'] + box['height'], bottom['y'])
+        self.assertEqual(self.page.evaluate('''() => { const r=document.querySelector('#save').getBoundingClientRect();
+          return document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)?.id; }'''), 'save')
+        self.assertGreaterEqual(self.page.locator('#who').bounding_box()['height'], 48)
+
     def open_state(self, state):
         encoded = json.dumps(json.dumps(state, ensure_ascii=False))
         self.page.add_init_script(f"localStorage.setItem('dinner-split', {encoded})")

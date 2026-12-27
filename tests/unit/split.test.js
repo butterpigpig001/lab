@@ -127,7 +127,7 @@ test('加總必等於總額', () => {
   let seed = 0x5eed1234;
   const random = max => {
     seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
-    return seed % max;
+    return Math.floor(seed / 2 ** 32 * max);
   };
   for (let sample = 0; sample < 500; sample++) {
     const count = 2 + random(11);

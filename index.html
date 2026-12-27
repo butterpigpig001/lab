@@ -21,7 +21,7 @@
     </header>
     <div class="pages">
       <section id="page-members" aria-label="誰有來">
-        <h1 id="title"></h1>
+        <h1 id="title" tabindex="-1"></h1>
         <ul id="members"></ul>
         <div id="reminders"></div>
         <form id="member-form">
@@ -33,14 +33,14 @@
         <button id="clear" type="button">清除重來</button>
       </section>
       <section id="page-items" aria-label="餐點" hidden>
-        <div id="items" aria-label="餐點列表"></div>
+        <div id="items" role="group" aria-label="餐點列表"></div>
         <div class="dish-entry">
           <label class="sr-only" for="dish-name">菜名</label>
-          <input id="dish-name" maxlength="30" autocomplete="off" placeholder="菜名可不填">
+          <input id="dish-name" maxlength="30" enterkeyhint="done" autocomplete="off" placeholder="菜名可不填">
           <output id="amount" aria-label="金額">0</output>
         </div>
         <div id="who" role="group" aria-label="誰吃的"></div>
-        <div id="pad" aria-label="數字鍵盤">
+        <div id="pad" role="group" aria-label="數字鍵盤">
           <button type="button" data-key="7">7</button><button type="button" data-key="8">8</button><button type="button" data-key="9">9</button><button type="button" class="fn" data-key="back" aria-label="刪一個數字">⌫</button>
           <button type="button" data-key="4">4</button><button type="button" data-key="5">5</button><button type="button" data-key="6">6</button><button type="button" id="all">全部</button>
           <button type="button" data-key="1">1</button><button type="button" data-key="2">2</button><button type="button" data-key="3">3</button><button type="button" id="delete-item">刪這道</button>
@@ -64,8 +64,9 @@
       <section id="page-result" aria-label="結果" hidden>
         <h1>誰給誰多少</h1>
         <p id="pending"></p>
-        <div id="transfers" aria-label="轉帳"></div>
-        <div id="shares" aria-label="每人應付"></div>
+        <div id="transfers" role="group" aria-label="轉帳"></div>
+        <h2 id="shares-heading" hidden>每人應付</h2>
+        <div id="shares" role="group" aria-label="每人應付"></div>
         <button id="copy" type="button" hidden>複製文字</button>
       </section>
     </div>
@@ -77,7 +78,7 @@
       <button id="main" type="button"></button>
     </footer>
   </main>
-  <dialog id="confirm">
+  <dialog id="confirm" aria-labelledby="confirm-text">
     <p id="confirm-text"></p>
     <div class="dialog-actions">
       <button id="cancel-clear" type="button">取消</button>

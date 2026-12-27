@@ -12,6 +12,14 @@ let toastTimer = null;
 let undoTimer = null;
 let storage = null;
 let renderedCurrent = null;
+let renderedCurrentListed = false;
+const clickLocks = new Map();
+function oncePerHalfSecond(key, action) {
+  if (clickLocks.has(key)) return;
+  clickLocks.set(key, true);
+  setTimeout(() => clickLocks.delete(key), 500);
+  action();
+}
 try {
   storage = window.localStorage;
   state = parseState(storage.getItem('dinner-split')) || createState();
@@ -52,10 +60,18 @@ function showToast(text, undoState = null) {
       if (!undo) return;
       const previous = undo;
       const activeId = currentId;
+      const beforeUndo = state;
       clearToast();
       state = previous.state;
-      currentId = state.items.some(item => item.id === activeId)
-        ? activeId : previous.currentId;
+      $('#name-error').textContent = '';
+      $('#name-error').hidden = true;
+      const restoredActive = state.items.some(item => item.id === activeId);
+      if (restoredActive) currentId = activeId;
+      else {
+        const previousItem = beforeUndo.items.find(item => item.id === previous.currentId);
+        if (previousItem?.amount && previousItem.who.length) state = nextItem(state);
+        currentId = state.items.at(-1).id;
+      }
       persist();
       render();
     });
@@ -132,13 +148,18 @@ function render() {
       itemList.append(row);
     });
   }
-  if (tab === 'items' && (renderedCurrent !== currentId || renderedCurrent === null)) {
+  const currentItem = state.items.find(item => item.id === currentId) || state.items.at(-1);
+  const listed = !isBlankItem(currentItem);
+  if (tab === 'items' && (renderedCurrent !== currentId || (listed && !renderedCurrentListed))) {
     const selectedRow = [...itemList.querySelectorAll('.item-row')].find(row => row.dataset.itemId === currentId);
-    if (selectedRow) selectedRow.scrollIntoView({ block: 'nearest' });
+    if (selectedRow) {
+      selectedRow.scrollIntoView({ block: 'nearest' });
+      if (selectedRow === itemList.lastElementChild) itemList.scrollTop = itemList.scrollHeight;
+    }
     else itemList.scrollTop = itemList.scrollHeight;
   }
   renderedCurrent = currentId;
-  const currentItem = state.items.find(item => item.id === currentId) || state.items.at(-1);
+  renderedCurrentListed = listed;
   const dishName = $('#dish-name');
   if (dishName.value !== currentItem.name) dishName.value = currentItem.name;
   const amountText = currentItem.amount ? formatMoney(Number(currentItem.amount)) : '0';
@@ -180,7 +201,15 @@ function render() {
     remove.className = 'remove';
     remove.setAttribute('aria-label', `移除${member.name}`);
     remove.textContent = '移除';
-    remove.addEventListener('click', () => commit(removeMember(state, member.id), `已刪除${member.name}`));
+    remove.addEventListener('click', () => oncePerHalfSecond('remove-member', () => {
+      const index = state.members.findIndex(candidate => candidate.id === member.id);
+      const nextMember = state.members[index + 1] || state.members[index - 1];
+      commit(removeMember(state, member.id), `已刪除${member.name}`);
+      $('#name-error').textContent = '';
+      $('#name-error').hidden = true;
+      if (nextMember) document.querySelector(`#members button[aria-label="移除${CSS.escape(nextMember.name)}"]`)?.focus({ preventScroll: true });
+      else { tab = 'members'; $('#title').focus({ preventScroll: true }); }
+    }));
     li.append(name, remove);
     list.append(li);
   }
@@ -197,14 +226,20 @@ function render() {
     const accept = document.createElement('button');
     accept.type = 'button';
     accept.textContent = '一起算';
-    accept.addEventListener('click', () => {
+    accept.addEventListener('click', () => oncePerHalfSecond('reminder-accept', () => {
       const next = acceptReminder(state, member.id);
       commit(next, `已把${member.name}算進 ${reminder.itemIds.length} 道`);
-    });
+      const following = reminders.querySelector('.reminder button');
+      (following || $('#title')).focus({ preventScroll: true });
+    }));
     const dismiss = document.createElement('button');
     dismiss.type = 'button';
     dismiss.textContent = '不用';
-    dismiss.addEventListener('click', () => commit(dismissReminder(state, member.id)));
+    dismiss.addEventListener('click', () => oncePerHalfSecond('reminder-dismiss', () => {
+      commit(dismissReminder(state, member.id));
+      const following = reminders.querySelector('.reminder button');
+      (following || $('#title')).focus({ preventScroll: true });
+    }));
     row.append(message, accept, dismiss);
     reminders.append(row);
   }
@@ -266,7 +301,7 @@ function render() {
   $('#custom-row').hidden = state.service !== 'custom';
   const customInput = $('#custom');
   const customValue = state.custom;
-  if (document.activeElement !== customInput && !customInput.hasAttribute('aria-invalid') && customInput.value !== customValue) customInput.value = customValue;
+  if (document.activeElement !== customInput && customInput.value !== customValue) customInput.value = customValue;
   const discountInput = $('#discount');
   const discountValue = state.discount;
   if (document.activeElement !== discountInput && !discountInput.hasAttribute('aria-invalid') && discountInput.value !== discountValue) discountInput.value = discountValue;
@@ -300,6 +335,7 @@ function render() {
         transfers.append(row);
       }
     }
+    $('#shares-heading').hidden = false;
     for (const row of result.rows) {
       const entry = document.createElement('div');
       entry.className = 'share-row';
@@ -311,6 +347,8 @@ function render() {
       shares.append(entry);
     }
   }
+  if (result.missing) $('#shares-heading').hidden = true;
+  shares.hidden = Boolean(result.missing);
   const main = $('#main');
   main.classList.toggle('missing', Boolean(result.missing));
   main.textContent = result.missing?.text ?? (tab === 'result' ? '分享到 LINE' : '看結果');
@@ -331,6 +369,7 @@ $('#member-form').addEventListener('submit', event => {
     if (error) {
       $('#name-error').textContent = error;
       $('#name-error').hidden = false;
+      scrollWithinPages($('#name-error'));
     }
     return;
   }
@@ -338,7 +377,21 @@ $('#member-form').addEventListener('submit', event => {
   input.value = '';
   commit(next);
   input.focus({ preventScroll: true });
+  scrollWithinPages($('#member-form'));
 });
+
+function scrollWithinPages(element) {
+  const pages = $('.pages');
+  const box = pages.getBoundingClientRect();
+  const target = element.getBoundingClientRect();
+  if (target.top < box.top || target.bottom > box.bottom) {
+    element.scrollIntoView({ block: 'nearest' });
+    const after = element.getBoundingClientRect();
+    const visible = pages.getBoundingClientRect();
+    if (after.top < visible.top) pages.scrollTop -= visible.top - after.top + 1;
+    if (after.bottom > visible.bottom) pages.scrollTop += after.bottom - visible.bottom + 1;
+  }
+}
 
 $('#new-name').addEventListener('input', () => {
   $('#name-error').textContent = '';
@@ -346,16 +399,21 @@ $('#new-name').addEventListener('input', () => {
 });
 
 document.querySelectorAll('nav button[data-tab]').forEach(button => {
-  button.addEventListener('click', () => { tab = button.dataset.tab; render(); });
+  button.addEventListener('click', () => {
+    if (tab !== button.dataset.tab) $('.pages').scrollTop = 0;
+    tab = button.dataset.tab; render();
+  });
 });
 
 $('#main').addEventListener('click', () => {
+  const previousTab = tab;
   const result = calculate(state);
   const missing = result.missing;
   if (!missing) {
     if (tab === 'result') {
       window.open(lineShareUrl(messageText(state, result)), '_blank', 'noopener');
     } else {
+      if (tab !== 'result') $('.pages').scrollTop = 0;
       tab = 'result';
       render();
     }
@@ -364,8 +422,10 @@ $('#main').addEventListener('click', () => {
   if (missing.itemId) currentId = missing.itemId;
   tab = missing.kind === 'members' ? 'members'
     : ['items', 'amount', 'who'].includes(missing.kind) ? 'items' : 'payment';
+  if (tab !== previousTab) $('.pages').scrollTop = 0;
   render();
   if (missing.kind === 'discount') $('#discount').scrollIntoView({ block: 'nearest' });
+  if (missing.kind === 'payer') $('#page-payment h1').scrollIntoView({ block: 'start' });
 });
 
 $('#copy').addEventListener('click', async () => {
@@ -436,6 +496,9 @@ $('#dish-name').addEventListener('input', event => {
   const next = setItemName(state, currentId, event.currentTarget.value);
   if (next !== state) commit(next);
 });
+$('#dish-name').addEventListener('keydown', event => {
+  if (event.key === 'Enter' && !event.isComposing) { event.preventDefault(); event.currentTarget.blur(); }
+});
 
 $('#pad').addEventListener('click', event => {
   const key = event.target.closest('[data-key]')?.dataset.key;
@@ -479,6 +542,7 @@ $('#confirm-clear').addEventListener('click', () => {
   try { storage?.removeItem('dinner-split'); } catch { /* Storage is optional. */ }
   $('#new-name').value = '';
   $('#name-error').textContent = '';
+  $('#name-error').hidden = true;
   render();
 });
 

@@ -52,6 +52,11 @@ test('加入成員', () => {
   assert.equal(nameError(full, '字'.repeat(25)), `已經有${'字'.repeat(20)}了，換個名字才分得出來。`);
 });
 
+test('孤立 surrogate 名字替換為 replacement character', () => {
+  const s = addMember(createState(), '\uD800');
+  assert.equal(s.members[0].name, '\uFFFD');
+});
+
 test('移除成員', () => {
   const s = makeState({ members: ['小明', '小華'], items: [[320, ['小明']], [600, ['小明', '小華']]],
     payer: '小明', multi: true, paid: { 小明: '920' } });

@@ -23,7 +23,7 @@ export function servicePermille(state) {
   return Number(whole) * 10 + Number((fraction + '0').slice(0, 1));
 }
 
-const gcd = (a, b) => b === 0 ? a : gcd(b, a % b);
+const gcd = (a, b) => b === 0n ? a : gcd(b, a % b);
 const lcm = (a, b) => a / gcd(a, b) * b;
 
 export function calculate(state) {
@@ -71,12 +71,12 @@ export function calculate(state) {
     return result;
   }
 
-  const common = items.reduce((value, item) => lcm(value, item.who.length), 1);
+  const common = items.reduce((value, item) => lcm(value, BigInt(item.who.length)), 1n);
   const weights = state.members.map(member => items.reduce((sum, item) => {
     if (!item.who.includes(member.id)) return sum;
-    return sum + BigInt(item.amount) * BigInt(common / item.who.length);
+    return sum + BigInt(item.amount) * (common / BigInt(item.who.length));
   }, 0n));
-  const denominator = BigInt(subtotal) * BigInt(common);
+  const denominator = BigInt(subtotal) * common;
   const allocations = weights.map(weight => denominator === 0n
     ? { share: 0, remainder: 0n }
     : { share: Number(BigInt(total) * weight / denominator), remainder: BigInt(total) * weight % denominator });

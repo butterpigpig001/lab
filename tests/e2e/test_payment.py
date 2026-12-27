@@ -19,6 +19,32 @@ class PaymentTest(AppTest):
         expect(self.page.locator('#payer button[aria-pressed="true"]')).to_have_count(0)
         self.assertEqual(self.main_text(), '還沒選誰先付')
 
+    def test_missing_payer_returns_to_top_and_same_page_preserves_scroll(self):
+        self.seed(members=[{'id': str(i), 'name': f'很長名字{i}' * 3} for i in range(1, 11)],
+                  items=[{'id': '11', 'name': '餐點', 'amount': '100', 'who': [str(i) for i in range(1, 11)]}], nextId=12)
+        self.page.set_viewport_size({'width': 375, 'height': 640})
+        self.open(); self.tab('付款')
+        self.page.locator('.pages').evaluate('(e) => e.scrollTop = e.scrollHeight')
+        self.page.locator('#main').click()
+        expect(self.page.locator('#page-payment h1')).to_be_in_viewport()
+        self.assertGreaterEqual(self.page.locator('#payer').evaluate('(e) => e.getBoundingClientRect().top'), 0)
+        self.page.locator('.pages').evaluate('(e) => e.scrollTop = e.scrollHeight')
+        old = self.page.locator('.pages').evaluate('(e) => e.scrollTop')
+        self.tab('付款')
+        self.assertEqual(self.page.locator('.pages').evaluate('(e) => e.scrollTop'), old)
+
+    def test_switch_to_result_resets_pages_scroll(self):
+        members = [{'id': str(i), 'name': f'人{i}'} for i in range(1, 7)]
+        self.seed(members=members, items=[{'id': '7', 'name': '餐點', 'amount': '600', 'who': [str(i) for i in range(1, 7)]}], nextId=8)
+        self.page.set_viewport_size({'width': 375, 'height': 640})
+        self.open(); self.tab('付款'); self.page.locator('#multi').click()
+        for i in range(1, 7):
+            self.page.locator(f'#paid-{i}').fill('100')
+        self.page.locator('.pages').evaluate('(e) => e.scrollTop = e.scrollHeight')
+        self.page.locator('#main').click()
+        expect(self.page.locator('#page-result h1')).to_be_in_viewport()
+        self.assertEqual(self.page.locator('.pages').evaluate('(e) => e.scrollTop'), 0)
+
     def test_discount_leading_zero_survives_reload(self):
         self.setup_bill()
         self.page.locator('#discount').press_sequentially('05')
@@ -199,6 +225,7 @@ class PaymentTest(AppTest):
         expect(self.page.locator('#discount')).to_have_value('55')
 
     def test_guide_order(self):
+        self.page.set_viewport_size({'width': 375, 'height': 553})
         self.open()
         self.assertEqual(self.main_text(), '至少加入 2 個人')
         self.tab('付款')
@@ -234,9 +261,13 @@ class PaymentTest(AppTest):
         self.who('小明')
         self.page.locator('#items').get_by_role('button', name='火鍋').click()
         self.who('小華')
+        self.tab('誰有來')
+        self.add(*(f'新成員{i}' + '甲' * 12 for i in range(18)))
         self.tab('付款')
         self.page.locator('#discount').fill('500')
         self.assertEqual(self.main_text(), '折扣比總計還多')
+        self.assertGreater(self.page.locator('#discount').bounding_box()['y'] + self.page.locator('#discount').bounding_box()['height'],
+                           self.page.locator('.pages').bounding_box()['y'] + self.page.locator('.pages').bounding_box()['height'])
         self.tab('誰有來')
         self.page.locator('#main').click()
         self.assertEqual(self.page.locator('nav [aria-current="step"]').inner_text(), '付款')

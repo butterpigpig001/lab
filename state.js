@@ -17,11 +17,11 @@ export function createState() {
 }
 
 export function stampDate(state, today) {
-  if (state.date !== null || state.date === today) return state;
+  if (state.date !== null) return state;
   return { ...state, date: today };
 }
 
-const cleanName = raw => [...String(raw).toWellFormed().trim()].slice(0, 20).join('').trim();
+const cleanName = raw => [...String(raw).replace(/\p{Surrogate}/gu, '\uFFFD').trim()].slice(0, 20).join('').trim();
 
 export function nameError(state, raw) {
   const name = cleanName(raw);
