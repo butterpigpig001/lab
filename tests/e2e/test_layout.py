@@ -2,6 +2,7 @@ import json
 import unittest
 
 from base import AppTest
+from playwright.sync_api import expect
 
 
 VIEWPORTS = ((390, 844), (375, 640), (1280, 900))
@@ -336,6 +337,38 @@ class LayoutTests(AppTest):
         self.assert_contrast(missing, 'missing state')
         self.assertTrue(any('先按金額' in item['text'] or '再選誰吃的' in item['text'] for item in missing),
                         'aria-disabled label contrast inspected')
+
+    def test_toast_does_not_cover_page_title(self):
+        p = self.page
+        self.open_data(False)
+        p.set_viewport_size({'width': 375, 'height': 640})
+        self.tab('付款')
+        p.locator('#payer button').first.click()
+        self.tab('誰有來')
+        p.locator('#members .remove').last.click()
+        for name in ('誰有來', '付款', '結果'):
+            with self.subTest(page=name):
+                self.tab(name)
+                expect(p.locator('#toast')).to_contain_text('已刪除')
+                self.assertFalse(self.overlaps(p.locator('#toast').bounding_box(), p.locator('h1:visible').bounding_box()))
+
+    def test_main_label_has_no_orphan_character(self):
+        p = self.page
+        state = make_state(False)
+        state.update(multi=True, paid={'1': '885'})
+        self.open_state(state)
+        lines = '''() => { const text=document.querySelector('#main').firstChild, range=document.createRange(), rows={};
+          for (let i=0;i<text.length;i++) { range.setStart(text,i); range.setEnd(text,i+1);
+            const box=range.getBoundingClientRect(); if (box.width) rows[Math.round(box.bottom)]=(rows[Math.round(box.bottom)]||'')+text.data[i]; }
+          return Object.values(rows).map(row => row.trim()); }'''
+        for width in (375, 390):
+            p.set_viewport_size({'width': width, 'height': 844})
+            self.assertEqual(self.main_text(), '代墊還差 75 元')
+            self.assertEqual(p.evaluate(lines), ['代墊還差 75 元'])
+        self.tab('付款')
+        p.locator('#paid-1').fill('')
+        self.assertEqual(self.main_text(), '代墊還差 960 元')
+        self.assertTrue(all(len(row) > 1 for row in p.evaluate(lines)), p.evaluate(lines))
 
     def test_result_page_contrast(self):
         state = make_state(False)

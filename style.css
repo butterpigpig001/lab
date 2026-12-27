@@ -31,7 +31,7 @@ h1 { margin: 0; padding: 10px 0 8px; font-size: 26px; font-weight: 700; line-hei
 #toast { position: absolute; z-index: 2; top: 48px; left: 50%; display: flex; min-height: 48px; width: min(100%, 480px); align-items: center; gap: 6px; padding: 2px 20px; transform: translateX(-50%); background: var(--deep); color: var(--ink); font-size: 15px; }
 #toast:empty { visibility: hidden; pointer-events: none; }
 #toast button { min-height: 44px; padding: 0 10px; border-bottom: 1px solid var(--line); border-radius: 0; color: var(--ink); }
-.pages { min-height: 0; flex: 1; overflow: auto; overscroll-behavior: contain; padding: 12px 20px 16px; }
+.pages { min-height: 0; flex: 1; overflow: auto; overscroll-behavior: contain; padding: 48px 20px 16px; }
 section { min-height: 1px; }
 #page-items { height: 100%; min-height: 0; flex-direction: column; overflow: hidden; }
 #page-items:not([hidden]) { display: flex; }
@@ -105,13 +105,13 @@ section h2 { margin: 0 0 14px; font-size: 20px; }
 .reminder { display: grid; grid-template-columns: 1fr auto auto; align-items: center; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--line); }
 .reminder p { margin: 0; font-size: 17px; }
 .reminder button { min-height: 44px; padding: 0 10px; }
-.bottom { display: grid; grid-template-columns: minmax(0, 1fr) minmax(120px, 36%); align-items: center; column-gap: 12px; flex: none; padding: 8px 20px calc(8px + env(safe-area-inset-bottom)); background: var(--deep); }
+.bottom { display: grid; grid-template-columns: minmax(max-content, 1fr) minmax(120px, 42%); align-items: center; column-gap: 12px; flex: none; padding: 8px 20px calc(8px + env(safe-area-inset-bottom)); background: var(--deep); }
 .total-block { min-width: 0; }
 .total-line { display: flex; align-items: baseline; justify-content: flex-start; gap: 6px; font-size: 17px; white-space: nowrap; }
 .total-line > span { flex: none; }
 .total-line strong { font-size: 24px; font-variant-numeric: tabular-nums; }
 #check-bill { margin: 3px 0 0; color: var(--soft); font-size: 14px; }
-#main { width: 100%; min-height: 52px; margin: 0; padding: 6px 10px; border: 0; background: var(--coral); color: var(--deep); font-size: 17px; font-weight: 700; overflow-wrap: anywhere; }
+#main { width: 100%; min-height: 52px; margin: 0; padding: 6px; border: 0; background: var(--coral); color: var(--deep); font-size: 17px; font-weight: 700; overflow-wrap: anywhere; word-break: keep-all; text-wrap: balance; }
 #main.missing { border: 2px solid var(--alert); background: transparent; color: var(--alert); }
 dialog { width: calc(100% - 40px); max-width: 400px; padding: 20px; border: 0; border-radius: 14px; background: var(--key); color: var(--ink); }
 dialog::backdrop { background: rgb(0 0 0 / 65%); }
@@ -121,7 +121,6 @@ dialog::backdrop { background: rgb(0 0 0 / 65%); }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; }
 
 @media (max-height: 680px) {
-  .pages { padding-top: 8px; }
   #page-items { padding-top: 8px; }
   #pad { padding-bottom: 6px; }
   #clear { margin-top: 12px; }
