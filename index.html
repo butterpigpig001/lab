@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#10243A">
+  <title>聚餐分攤</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./app.js"></script>
+</head>
+<body>
+  <main class="app">
+    <header class="top">
+      <nav aria-label="頁面">
+        <button type="button" data-tab="members">誰有來</button>
+        <button type="button" data-tab="items">餐點</button>
+        <button type="button" data-tab="payment">付款</button>
+        <button type="button" data-tab="result">結果</button>
+      </nav>
+      <div id="toast" role="status" aria-live="polite"></div>
+    </header>
+    <div class="pages">
+      <section id="page-members" aria-label="誰有來">
+        <h1 id="title" tabindex="-1"></h1>
+        <ul id="members"></ul>
+        <div id="reminders"></div>
+        <form id="member-form">
+          <label class="sr-only" for="new-name">成員名字</label>
+          <input id="new-name" maxlength="20" enterkeyhint="done" autocomplete="off" placeholder="輸入名字">
+          <button id="add-member" type="submit">加入</button>
+        </form>
+        <p id="name-error" role="alert" hidden></p>
+        <button id="clear" type="button">清除重來</button>
+      </section>
+      <section id="page-items" aria-label="餐點" hidden>
+        <div id="items" role="group" aria-label="餐點列表"></div>
+        <div class="dish-entry">
+          <label class="sr-only" for="dish-name">菜名</label>
+          <input id="dish-name" maxlength="30" enterkeyhint="done" autocomplete="off" placeholder="菜名可不填">
+          <output id="amount" aria-label="金額">0</output>
+        </div>
+        <div id="who" role="group" aria-label="誰吃的"></div>
+        <div id="pad" role="group" aria-label="數字鍵盤">
+          <button type="button" data-key="7">7</button><button type="button" data-key="8">8</button><button type="button" data-key="9">9</button><button type="button" class="fn" data-key="back" aria-label="刪一個數字">⌫</button>
+          <button type="button" data-key="4">4</button><button type="button" data-key="5">5</button><button type="button" data-key="6">6</button><button type="button" id="all">全部</button>
+          <button type="button" data-key="1">1</button><button type="button" data-key="2">2</button><button type="button" data-key="3">3</button><button type="button" id="delete-item">刪這道</button>
+          <button type="button" data-key="0">0</button><button type="button" data-key="00">00</button><button type="button" id="save"></button>
+        </div>
+      </section>
+      <section id="page-payment" aria-label="付款" hidden>
+        <h1>誰先付</h1>
+        <div id="payer" role="group" aria-label="誰先付"></div>
+        <button id="multi" type="button">不只一人付</button>
+        <div id="paid-fields"></div>
+        <h2>服務費和折扣</h2>
+        <div id="service" role="group" aria-label="服務費">
+          <button type="button" data-service="none">無</button>
+          <button type="button" data-service="10">10%</button>
+          <button type="button" data-service="custom">自訂</button>
+        </div>
+        <label id="custom-row" hidden><span class="field-name">自訂服務費</span><span class="input-unit"><input id="custom" inputmode="decimal" placeholder="0" autocomplete="off"><span>%</span></span></label>
+        <label class="discount-row" for="discount"><span class="field-name">折扣</span><span class="input-unit"><input id="discount" inputmode="numeric" placeholder="0" autocomplete="off"><span>元</span></span></label>
+      </section>
+      <section id="page-result" aria-label="結果" hidden>
+        <h1>誰給誰多少</h1>
+        <p id="pending"></p>
+        <div id="transfers" role="group" aria-label="轉帳"></div>
+        <h2 id="shares-heading" hidden>每人應付</h2>
+        <div id="shares" role="group" aria-label="每人應付"></div>
+        <button id="copy" type="button" hidden>複製文字</button>
+      </section>
+    </div>
+    <footer class="bottom">
+      <div class="total-block">
+        <div class="total-line"><span>總計</span><strong id="total">0</strong></div>
+        <p id="check-bill" hidden>和帳單一樣嗎？</p>
+      </div>
+      <button id="main" type="button"></button>
+    </footer>
+  </main>
+  <dialog id="confirm" aria-labelledby="confirm-text">
+    <p id="confirm-text"></p>
+    <div class="dialog-actions">
+      <button id="cancel-clear" type="button">取消</button>
+      <button id="confirm-clear" type="button">清除</button>
+    </div>
+  </dialog>
+</body>
+</html>
