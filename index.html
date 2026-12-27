@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#10243A">
+  <title>聚餐分攤</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./app.js"></script>
+</head>
+<body>
+  <main class="app">
+    <header class="top">
+      <nav aria-label="頁面">
+        <button type="button" data-tab="members">誰有來</button>
+        <button type="button" data-tab="items">餐點</button>
+        <button type="button" data-tab="payment">付款</button>
+        <button type="button" data-tab="result">結果</button>
+      </nav>
+      <div id="toast" role="status" aria-live="polite"></div>
+    </header>
+    <div class="pages">
+      <section id="page-members" aria-label="誰有來">
+        <h1 id="title"></h1>
+        <ul id="members"></ul>
+        <div id="reminders"></div>
+        <form id="member-form">
+          <label class="sr-only" for="new-name">成員名字</label>
+          <input id="new-name" maxlength="20" enterkeyhint="done" autocomplete="off" placeholder="輸入名字">
+          <button id="add-member" type="submit">加入</button>
+        </form>
+        <p id="name-error" role="alert" hidden></p>
+        <button id="clear" type="button">清除重來</button>
+      </section>
+      <section id="page-items" aria-label="餐點" hidden></section>
+      <section id="page-payment" aria-label="付款" hidden></section>
+      <section id="page-result" aria-label="結果" hidden></section>
+    </div>
+    <footer class="bottom">
+      <div class="total-block">
+        <div class="total-line"><span>總計</span><strong id="total">0</strong></div>
+        <p id="check-bill" hidden>和帳單一樣嗎？</p>
+      </div>
+      <button id="main" type="button"></button>
+    </footer>
+  </main>
+  <dialog id="confirm">
+    <p id="confirm-text"></p>
+    <div class="dialog-actions">
+      <button id="cancel-clear" type="button">取消</button>
+      <button id="confirm-clear" type="button">清除</button>
+    </div>
+  </dialog>
+</body>
+</html>
