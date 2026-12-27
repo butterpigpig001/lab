@@ -1,4 +1,4 @@
-import { calculate, filledItems, formatMoney, isBlankItem, itemLabel } from './split.js';
+import { calculate, filledItems, formatMoney, isBlankItem, itemLabel, lineShareUrl, messageText } from './split.js';
 import {
   acceptReminder, addMember, createState, dismissReminder, nameError, nextItem, parseState, removeItem, removeMember,
   setItemName, stampDate, pressKey, toggleAll, toggleWho, setCustom, setDiscount, setMulti, setPaid, setPayer, setService,
@@ -274,9 +274,46 @@ function render() {
   const result = calculate(state);
   $('#total').textContent = formatMoney(result.total);
   $('#check-bill').hidden = result.total <= 0;
+  const pending = $('#pending');
+  const transfers = $('#transfers');
+  const shares = $('#shares');
+  const copy = $('#copy');
+  pending.textContent = tab === 'result' && result.missing
+    ? `${result.missing.text}，補齊後就會算出來。` : '';
+  transfers.replaceChildren();
+  shares.replaceChildren();
+  copy.hidden = Boolean(result.missing);
+  if (!result.missing) {
+    if (result.transfers.length === 0) {
+      const none = document.createElement('p');
+      none.textContent = '不用互相轉帳';
+      transfers.append(none);
+    } else {
+      for (const transfer of result.transfers) {
+        const row = document.createElement('div');
+        row.className = 'transfer-row';
+        const people = document.createElement('span');
+        people.textContent = `${transfer.from}給${transfer.to}`;
+        const amount = document.createElement('strong');
+        amount.textContent = formatMoney(transfer.amount);
+        row.append(people, amount);
+        transfers.append(row);
+      }
+    }
+    for (const row of result.rows) {
+      const entry = document.createElement('div');
+      entry.className = 'share-row';
+      const name = document.createElement('span');
+      name.textContent = `${row.name}${row.ate ? '' : '（沒有餐點）'}`;
+      const amount = document.createElement('strong');
+      amount.textContent = formatMoney(row.share);
+      entry.append(name, amount);
+      shares.append(entry);
+    }
+  }
   const main = $('#main');
   main.classList.toggle('missing', Boolean(result.missing));
-  main.textContent = result.missing?.text ?? '看結果';
+  main.textContent = result.missing?.text ?? (tab === 'result' ? '分享到 LINE' : '看結果');
   $('#name-error').hidden = !$('#name-error').textContent;
   if (focusKey) {
     const escaped = CSS.escape(focusKey);
@@ -313,13 +350,33 @@ document.querySelectorAll('nav button[data-tab]').forEach(button => {
 });
 
 $('#main').addEventListener('click', () => {
-  const missing = calculate(state).missing;
-  if (!missing) { tab = 'result'; render(); return; }
+  const result = calculate(state);
+  const missing = result.missing;
+  if (!missing) {
+    if (tab === 'result') {
+      window.open(lineShareUrl(messageText(state, result)), '_blank', 'noopener');
+    } else {
+      tab = 'result';
+      render();
+    }
+    return;
+  }
   if (missing.itemId) currentId = missing.itemId;
   tab = missing.kind === 'members' ? 'members'
     : ['items', 'amount', 'who'].includes(missing.kind) ? 'items' : 'payment';
   render();
   if (missing.kind === 'discount') $('#discount').scrollIntoView({ block: 'nearest' });
+});
+
+$('#copy').addEventListener('click', async () => {
+  const result = calculate(state);
+  if (result.missing) return;
+  try {
+    await navigator.clipboard.writeText(messageText(state, result));
+    showToast('已複製');
+  } catch {
+    showToast('這個瀏覽器不能複製，請改用分享到 LINE');
+  }
 });
 
 $('#multi').addEventListener('click', () => {

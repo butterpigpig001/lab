@@ -61,7 +61,13 @@
         <label id="custom-row" hidden><span class="field-name">自訂服務費</span><span class="input-unit"><input id="custom" inputmode="decimal" placeholder="0" autocomplete="off"><span>%</span></span></label>
         <label class="discount-row" for="discount"><span class="field-name">折扣</span><span class="input-unit"><input id="discount" inputmode="numeric" placeholder="0" autocomplete="off"><span>元</span></span></label>
       </section>
-      <section id="page-result" aria-label="結果" hidden></section>
+      <section id="page-result" aria-label="結果" hidden>
+        <h1>誰給誰多少</h1>
+        <p id="pending"></p>
+        <div id="transfers" aria-label="轉帳"></div>
+        <div id="shares" aria-label="每人應付"></div>
+        <button id="copy" type="button" hidden>複製文字</button>
+      </section>
     </div>
     <footer class="bottom">
       <div class="total-block">

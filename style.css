@@ -61,6 +61,20 @@ section { min-height: 1px; }
 #pad #save[aria-disabled="true"] { background: transparent; box-shadow: inset 0 0 0 1px var(--line); color: var(--alert); font-weight: 400; }
 section h2 { margin: 0 0 14px; font-size: 20px; }
 #page-payment { padding: 8px 0 20px; }
+#page-result { padding: 10px 0 20px; }
+#page-result #pending { margin: 4px 0 0; color: var(--alert); font-size: 17px; }
+#transfers, #shares { display: grid; gap: 8px; }
+#transfers { margin-top: 8px; }
+.transfer-row, .share-row { display: flex; min-width: 0; align-items: center; justify-content: space-between; gap: 12px; }
+.transfer-row { min-height: 68px; }
+.transfer-row span { min-width: 0; overflow-wrap: anywhere; font-size: 20px; }
+.transfer-row strong { flex: none; color: var(--coral); font-size: 56px; font-weight: 300; line-height: 1.15; font-variant-numeric: tabular-nums; }
+#transfers > p { margin: 16px 0; font-size: 20px; }
+#shares { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); }
+.share-row { min-height: 36px; font-size: 17px; }
+.share-row span { min-width: 0; overflow-wrap: anywhere; }
+.share-row strong { flex: none; font-variant-numeric: tabular-nums; }
+#copy { min-height: 48px; margin-top: 18px; padding: 0 16px; }
 #page-payment h2:not(:first-child) { margin-top: 28px; }
 #payer, #service { display: flex; flex-wrap: wrap; gap: 8px; }
 #payer button, #service button { min-height: 48px; flex: 1 1 auto; padding: 0 14px; background: var(--key); }

@@ -52,6 +52,11 @@ class AppTest(unittest.TestCase):
         self.page.clock.install(time='2026-12-27T19:00:00+08:00')
         local_prefix = f'http://127.0.0.1:{self.port}/'
 
+        def route_line(route):
+            route.fulfill(status=200, content_type='text/html', body='<!doctype html><title>LINE test stub</title>')
+
+        self.context.route('https://line.me/**', route_line)
+
         def route_request(route):
             if route.request.url.startswith(local_prefix):
                 route.continue_()
