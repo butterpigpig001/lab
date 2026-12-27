@@ -48,6 +48,7 @@ class AppTest(unittest.TestCase):
         self.context = self.browser.new_context(viewport={'width': 390, 'height': 844}, has_touch=True,
                                                 timezone_id='Asia/Taipei')
         self.page = self.context.new_page()
+        self.page.set_default_timeout(5000)
         self.page.clock.install(time='2026-12-27T19:00:00+08:00')
         local_prefix = f'http://127.0.0.1:{self.port}/'
 

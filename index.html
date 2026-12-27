@@ -47,7 +47,20 @@
           <button type="button" data-key="0">0</button><button type="button" data-key="00">00</button><button type="button" id="save"></button>
         </div>
       </section>
-      <section id="page-payment" aria-label="付款" hidden></section>
+      <section id="page-payment" aria-label="付款" hidden>
+        <h2>誰先付</h2>
+        <div id="payer" role="group" aria-label="誰先付"></div>
+        <button id="multi" type="button">不只一人付</button>
+        <div id="paid-fields"></div>
+        <h2>服務費和折扣</h2>
+        <div id="service" role="group" aria-label="服務費">
+          <button type="button" data-service="none">無</button>
+          <button type="button" data-service="10">10%</button>
+          <button type="button" data-service="custom">自訂</button>
+        </div>
+        <label id="custom-row" hidden><span class="field-name">自訂服務費</span><span class="input-unit"><input id="custom" inputmode="decimal" placeholder="0" autocomplete="off"><span>%</span></span></label>
+        <label class="discount-row" for="discount"><span class="field-name">折扣</span><span class="input-unit"><input id="discount" inputmode="numeric" placeholder="0" autocomplete="off"><span>元</span></span></label>
+      </section>
       <section id="page-result" aria-label="結果" hidden></section>
     </div>
     <footer class="bottom">

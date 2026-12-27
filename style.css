@@ -16,6 +16,7 @@
 }
 
 * { box-sizing: border-box; }
+[hidden] { display: none !important; }
 html, body { min-width: 320px; height: 100%; margin: 0; }
 body { overflow: hidden; }
 button, input { font: inherit; color: inherit; }
@@ -59,6 +60,22 @@ section { min-height: 1px; }
 #pad #save { grid-column: span 2; background: var(--ink); color: var(--deep); font-size: 17px; font-weight: 700; }
 #pad #save[aria-disabled="true"] { background: transparent; box-shadow: inset 0 0 0 1px var(--line); color: var(--alert); font-weight: 400; }
 section h2 { margin: 0 0 14px; font-size: 20px; }
+#page-payment { padding: 8px 0 20px; }
+#page-payment h2:not(:first-child) { margin-top: 28px; }
+#payer, #service { display: flex; flex-wrap: wrap; gap: 8px; }
+#payer button, #service button { min-height: 48px; flex: 1 1 auto; padding: 0 14px; background: var(--key); }
+#payer button[aria-pressed="true"], #service button[aria-pressed="true"] { border-color: var(--coral); background: var(--coral); color: var(--deep); font-weight: 700; }
+#multi { margin-top: 10px; min-height: 44px; padding: 0 14px; }
+#paid-fields { display: grid; gap: 8px; margin-top: 10px; }
+#paid-fields label, .discount-row, #custom-row { display: flex; min-height: 48px; align-items: center; gap: 12px; }
+.field-name { min-width: 0; flex: 1; overflow-wrap: anywhere; }
+.input-unit { display: inline-flex; width: 154px; flex: none; align-items: center; justify-content: flex-end; gap: 8px; }
+.input-unit > span { width: 16px; }
+#paid-fields input, #custom, #discount { width: 130px; min-height: 48px; padding: 0 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--key); text-align: right; font-variant-numeric: tabular-nums; }
+#paid-fields input::placeholder, #custom::placeholder, #discount::placeholder { color: var(--soft); }
+#paid-fields input[aria-invalid="true"], #custom[aria-invalid="true"], #discount[aria-invalid="true"] { border-color: var(--alert); }
+#custom-row { margin-top: 8px; }
+.discount-row { margin-top: 8px; }
 #members { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
 #members li { display: flex; min-height: 48px; align-items: center; gap: 10px; padding: 0 10px 0 14px; border-radius: 8px; background: var(--key); }
 #members .name { min-width: 0; flex: 1; overflow-wrap: anywhere; font-size: 20px; }
@@ -74,7 +91,7 @@ section h2 { margin: 0 0 14px; font-size: 20px; }
 .reminder button { min-height: 44px; padding: 0 10px; }
 .bottom { display: grid; grid-template-columns: minmax(0, 1fr) minmax(120px, 42%); align-items: center; column-gap: 12px; flex: none; padding: 8px 20px calc(8px + env(safe-area-inset-bottom)); background: var(--deep); }
 .total-block { min-width: 0; }
-.total-line { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; font-size: 17px; white-space: nowrap; }
+.total-line { display: flex; align-items: baseline; justify-content: flex-start; gap: 6px; font-size: 17px; white-space: nowrap; }
 .total-line > span { flex: none; }
 .total-line strong { font-size: 24px; font-variant-numeric: tabular-nums; }
 #check-bill { margin: 3px 0 0; color: var(--soft); font-size: 14px; }

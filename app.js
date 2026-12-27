@@ -1,7 +1,7 @@
 import { calculate, filledItems, formatMoney, isBlankItem, itemLabel } from './split.js';
 import {
   acceptReminder, addMember, createState, dismissReminder, nameError, nextItem, parseState, removeItem, removeMember,
-  setItemName, stampDate, pressKey, toggleAll, toggleWho,
+  setItemName, stampDate, pressKey, toggleAll, toggleWho, setCustom, setDiscount, setMulti, setPaid, setPayer, setService,
 } from './state.js';
 
 let state;
@@ -209,6 +209,68 @@ function render() {
     reminders.append(row);
   }
 
+  const payer = $('#payer');
+  payer.replaceChildren();
+  payer.hidden = state.multi;
+  if (!state.members.length) { payer.hidden = false; payer.textContent = '先加入名字'; }
+  for (const member of state.members) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = member.name;
+    button.setAttribute('aria-pressed', String(!state.multi && state.payer === member.id));
+    button.dataset.focusKey = `payer:${member.id}`;
+    button.addEventListener('click', () => commit(setPayer(state, member.id)));
+    payer.append(button);
+  }
+  const multiButton = $('#multi');
+  multiButton.hidden = state.members.length < 2;
+  multiButton.textContent = state.multi ? '改成一人付' : '不只一人付';
+  const paidFields = $('#paid-fields');
+  if (!state.multi) { paidFields.replaceChildren(); paidFields.dataset.signature = ''; }
+  else {
+    const signature = state.members.map(member => member.id).join(',');
+    if (paidFields.dataset.signature !== signature) {
+      paidFields.replaceChildren();
+      paidFields.dataset.signature = signature;
+      for (const member of state.members) {
+        const label = document.createElement('label');
+        const name = document.createElement('span');
+        name.className = 'field-name';
+        name.textContent = member.name;
+        label.append(name);
+        const input = document.createElement('input');
+        input.id = `paid-${member.id}`;
+        input.dataset.memberId = member.id;
+        input.inputMode = 'numeric';
+        input.placeholder = '0';
+        input.autocomplete = 'off';
+        const inputUnit = document.createElement('span');
+        inputUnit.className = 'input-unit';
+        inputUnit.append(input);
+        const unitLabel = document.createElement('span');
+        unitLabel.textContent = '元';
+        inputUnit.append(unitLabel);
+        label.append(inputUnit);
+        paidFields.append(label);
+      }
+    }
+    for (const member of state.members) {
+      const input = $(`#paid-${CSS.escape(member.id)}`);
+      const value = state.paid[member.id] || '';
+      if (document.activeElement !== input && !input.hasAttribute('aria-invalid') && input.value !== value) input.value = value;
+    }
+  }
+  document.querySelectorAll('#service [data-service]').forEach(button => {
+    button.setAttribute('aria-pressed', String(state.service === button.dataset.service));
+  });
+  $('#custom-row').hidden = state.service !== 'custom';
+  const customInput = $('#custom');
+  const customValue = state.custom;
+  if (document.activeElement !== customInput && !customInput.hasAttribute('aria-invalid') && customInput.value !== customValue) customInput.value = customValue;
+  const discountInput = $('#discount');
+  const discountValue = state.discount;
+  if (document.activeElement !== discountInput && !discountInput.hasAttribute('aria-invalid') && discountInput.value !== discountValue) discountInput.value = discountValue;
+
   const result = calculate(state);
   $('#total').textContent = formatMoney(result.total);
   $('#check-bill').hidden = result.total <= 0;
@@ -257,7 +319,61 @@ $('#main').addEventListener('click', () => {
   tab = missing.kind === 'members' ? 'members'
     : ['items', 'amount', 'who'].includes(missing.kind) ? 'items' : 'payment';
   render();
+  if (missing.kind === 'discount') $('#discount').scrollIntoView({ block: 'nearest' });
 });
+
+$('#multi').addEventListener('click', () => {
+  commit(setMulti(state, !state.multi, calculate(state).total));
+});
+
+$('#service').addEventListener('click', event => {
+  const button = event.target.closest('[data-service]');
+  if (button) commit(setService(state, button.dataset.service));
+});
+
+$('#custom').addEventListener('input', event => {
+  const input = event.currentTarget;
+  commit(setCustom(state, input.value));
+  if (input.value !== state.custom) input.value = state.custom;
+});
+
+$('#discount').addEventListener('input', event => {
+  const input = event.currentTarget;
+  const value = input.value;
+  if (/[^\d,]/.test(value)) {
+    input.setAttribute('aria-invalid', 'true');
+    return;
+  }
+  input.removeAttribute('aria-invalid');
+  commit(setDiscount(state, input.value));
+  if (input.value !== state.discount) input.value = state.discount;
+});
+
+$('#discount').addEventListener('blur', event => {
+  event.currentTarget.removeAttribute('aria-invalid');
+  event.currentTarget.value = state.discount;
+});
+
+$('#paid-fields').addEventListener('input', event => {
+  const input = event.target.closest('input[data-member-id]');
+  if (!input) return;
+  const value = input.value;
+  if (/[^\d,]/.test(value)) {
+    input.setAttribute('aria-invalid', 'true');
+    return;
+  }
+  input.removeAttribute('aria-invalid');
+  commit(setPaid(state, input.dataset.memberId, input.value));
+  const paid = state.paid[input.dataset.memberId] || '';
+  if (input.value !== paid) input.value = paid;
+});
+
+$('#paid-fields').addEventListener('blur', event => {
+  const input = event.target.closest('input[data-member-id]');
+  if (!input) return;
+  input.removeAttribute('aria-invalid');
+  input.value = state.paid[input.dataset.memberId] || '';
+}, true);
 
 $('#dish-name').addEventListener('input', event => {
   const next = setItemName(state, currentId, event.currentTarget.value);
