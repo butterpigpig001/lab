@@ -2,7 +2,7 @@
 
 ## 1. 計算與訊息
 
-- [ ] 1.1 建立 `package.json`（ES modules、`npm test`，無 dependencies）與 `split.js` 的總額、分攤及缺漏判斷；以 `npm test` 驗證 `bill-split` 的總額、服務費、折扣、比例分攤、代墊情境，並以多組資料確認加總必等於總額
+- [x] 1.1 建立 `package.json`（ES modules、`npm test`，無 dependencies）與 `split.js` 的總額、分攤及缺漏判斷；以 `npm test` 驗證 `bill-split` 的總額、服務費、折扣、比例分攤、代墊情境，並以多組資料確認加總必等於總額
 - [ ] 1.2 在 `split.js` 加入轉帳方式與訊息文字；以 `npm test` 驗證 `bill-split` 的轉帳情境，以及 `split-sharing` 的訊息內容情境（逐字比對）
 
 ## 2. 狀態
