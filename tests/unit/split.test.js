@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { calculate, filledItems, formatMoney, isBlankItem, itemLabel, servicePermille } from '../../split.js';
+import { calculate, filledItems, formatMoney, isBlankItem, itemLabel, lineShareUrl, messageText, servicePermille } from '../../split.js';
 import { makeState } from './fixtures.js';
 
 const M = ['小明', '小華', '小美'];
@@ -8,6 +8,49 @@ const BASIC = { members: M, items: [[320, ['小明']], [450, ['小華']], [280, 
 const calc = o => calculate(makeState(o));
 const shares = o => calc(o).rows.map(r => r.share);
 const one = (amount, o = {}) => ({ members: M, items: [[amount, M]], payer: '小明', ...o });
+const pays = o => calc(o).transfers.map(t => `${t.from}>${t.to} ${t.amount}`);
+const text = o => { const s = makeState(o); return messageText(s, calculate(s)); };
+const MULTI = { ...BASIC, payer: null, multi: true, paid: { 小明: '500', 小華: '655' } };
+
+test('轉帳方式', () => {
+  assert.deepEqual(pays(BASIC), ['小華>小明 495', '小美>小明 308']);
+  assert.deepEqual(pays(MULTI), ['小美>小華 160', '小美>小明 148']);
+  assert.deepEqual(pays({ ...BASIC, multi: true, paid: { 小明: '352', 小華: '495', 小美: '308' } }), []);
+  assert.deepEqual(pays(one(300)), ['小華>小明 100', '小美>小明 100']);
+});
+
+test('一般訊息', () => {
+  assert.equal(text(BASIC), [
+    '🍽 12/27 聚餐，共 1,155 元（含服務費 10%）',
+    '小明 352｜小華 495｜小美 308',
+    '',
+    '小明先付 1,155',
+    '→ 小華給小明 495',
+    '→ 小美給小明 308',
+  ].join('\n'));
+});
+
+test('訊息的各種組合', () => {
+  const line = (o, n) => text(o).split('\n')[n];
+  assert.equal(line({ ...BASIC, discount: '55' }, 0), '🍽 12/27 聚餐，共 1,100 元（含服務費 10%，已折 55 元）');
+  assert.equal(line({ ...BASIC, service: 'none', discount: '55' }, 0), '🍽 12/27 聚餐，共 995 元（已折 55 元）');
+  assert.equal(line({ ...BASIC, service: 'none' }, 0), '🍽 12/27 聚餐，共 1,050 元');
+  assert.equal(line(one(1000, { service: 'custom', custom: '8.5' }), 0), '🍽 12/27 聚餐，共 1,085 元（含服務費 8.5%）');
+  assert.equal(line(MULTI, 3), '小明先付 500、小華先付 655');
+});
+
+test('不需轉帳與總額為 0', () => {
+  const settled = { ...BASIC, multi: true, paid: { 小明: '352', 小華: '495', 小美: '308' } };
+  assert.equal(text(settled).split('\n').slice(3).join('\n'), '小明先付 352、小華先付 495、小美先付 308\n不用互相轉帳');
+  assert.equal(text(one(500, { discount: '500', payer: null })),
+    '🍽 12/27 聚餐，共 0 元（已折 500 元）\n小明 0｜小華 0｜小美 0\n\n不用互相轉帳');
+});
+
+test('LINE 網址解碼後與訊息相同', () => {
+  const url = lineShareUrl(text(BASIC));
+  assert.ok(url.startsWith('https://line.me/R/share?text='));
+  assert.equal(decodeURIComponent(url.split('?text=')[1]), text(BASIC));
+});
 
 test('總額', () => {
   assert.equal(calc(BASIC).total, 1155);
@@ -104,5 +147,15 @@ test('加總必等於總額', () => {
     assert.equal(result.missing, null, `sample ${sample}`);
     assert.equal(result.rows.reduce((sum, row) => sum + row.share, 0), result.total, `sample ${sample}`);
     assert.ok(result.rows.every(row => row.share >= 0), `sample ${sample}`);
+    const net = result.rows.map(row => row.paid - row.share);
+    for (const transfer of result.transfers) {
+      assert.ok(transfer.amount > 0, `sample ${sample}`);
+      const from = state.members.findIndex(member => member.name === transfer.from);
+      const to = state.members.findIndex(member => member.name === transfer.to);
+      net[from] += transfer.amount;
+      net[to] -= transfer.amount;
+    }
+    assert.ok(net.every(value => value === 0), `sample ${sample}`);
+    assert.ok(result.transfers.length <= state.members.length - 1, `sample ${sample}`);
   }
 });

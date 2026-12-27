@@ -98,5 +98,48 @@ export function calculate(state) {
     paid: state.multi ? Number(state.paid[member.id] || 0) : state.payer === member.id ? total : 0,
     ate: items.some(item => item.who.includes(member.id)),
   }));
+
+  const net = result.rows.map(row => row.paid - row.share);
+  while (true) {
+    let debtor = -1;
+    let creditor = -1;
+    for (let index = 0; index < net.length; index++) {
+      if (net[index] < 0 && (debtor === -1 || net[index] < net[debtor])) debtor = index;
+      if (net[index] > 0 && (creditor === -1 || net[index] > net[creditor])) creditor = index;
+    }
+    if (debtor === -1 || creditor === -1) break;
+    const amount = Math.min(-net[debtor], net[creditor]);
+    result.transfers.push({
+      from: result.rows[debtor].name,
+      to: result.rows[creditor].name,
+      amount,
+    });
+    net[debtor] += amount;
+    net[creditor] -= amount;
+  }
   return result;
+}
+
+export function messageText(state, result) {
+  const details = [];
+  if (result.permille > 0) details.push(`含服務費 ${result.permille / 10}%`);
+  if (result.discount > 0) details.push(`已折 ${formatMoney(result.discount)} 元`);
+  const firstLine = `🍽 ${state.date} 聚餐，共 ${formatMoney(result.total)} 元${details.length ? `（${details.join('，')}）` : ''}`;
+  const lines = [firstLine, result.rows.map(row => `${row.name} ${formatMoney(row.share)}`).join('｜'), ''];
+
+  if (result.total > 0) {
+    const payers = result.rows.filter(row => row.paid > 0)
+      .map(row => `${row.name}先付 ${formatMoney(row.paid)}`);
+    lines.push(payers.join('、'));
+  }
+  if (result.transfers.length === 0) {
+    lines.push('不用互相轉帳');
+  } else {
+    lines.push(...result.transfers.map(transfer => `→ ${transfer.from}給${transfer.to} ${formatMoney(transfer.amount)}`));
+  }
+  return lines.join('\n');
+}
+
+export function lineShareUrl(text) {
+  return `https://line.me/R/share?text=${encodeURIComponent(text)}`;
 }
