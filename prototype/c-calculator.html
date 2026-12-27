@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>聚餐分攤 C：計算機</title>
+<!-- 原型 C：用來挑選外觀，不是正式版程式碼 -->
+<style>
+:root { --bg: #10243A; --key: #1D3853; --deep: #0A1929; --ink: #F1F6FA; --soft: #A3B8CA; --line: #294863; --coral: #FF8672; --alert: #FFD166; --focus: #FFFFFF; }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 400 17px/1.5 "PingFang TC", "Noto Sans TC", "Noto Sans CJK TC", "Microsoft JhengHei", system-ui, sans-serif; }
+button, input { font: inherit; color: inherit; }
+button { background: none; border: 0; padding: 0; cursor: pointer; touch-action: manipulation; }
+[hidden] { display: none !important; }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+p { margin: 0; }
+input { min-width: 0; min-height: 44px; border: 0; }
+input::placeholder { color: var(--soft); opacity: 1; font-weight: 400; }
+.num, .sum, dd, strong { font-variant-numeric: tabular-nums; }
+.num { text-align: right; font-weight: 600; }
+.note { color: var(--soft); font-size: 15px; }
+.err { color: var(--alert); font-size: 15px; }
+.row { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 56px; }
+.row > span:first-child, .row > label { overflow-wrap: anywhere; }
+.unit { display: flex; align-items: center; gap: 8px; }
+.pills { display: flex; flex-wrap: wrap; gap: 8px; }
+.pill { min-height: 44px; min-width: 52px; max-width: 10em; padding: 0 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.x { width: 44px; height: 44px; font-size: 20px; line-height: 1; }
+.member > span { max-width: 9em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+dl { margin: 0; } dd { margin: 0; }
+#shares div { display: flex; justify-content: space-between; padding: 4px 0; }
+.sum { font-size: 24px; line-height: 1.2; font-weight: 700; white-space: nowrap; }
+.sum small { font-size: 15px; font-weight: 400; margin-right: 6px; }
+#ask { font-size: 14px; white-space: nowrap; }
+.toast { position: fixed; z-index: 5; left: 50%; transform: translateX(-50%); width: min(440px, calc(100% - 40px)); min-height: 52px; padding: 4px 16px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.toast button { min-height: 44px; min-width: 44px; font-weight: 700; }
+dialog { border: 0; padding: 24px; width: min(360px, calc(100% - 40px)); color: var(--ink); }
+dialog p { margin-bottom: 20px; font-weight: 600; }
+dialog div { display: flex; justify-content: flex-end; gap: 12px; }
+dialog button { min-height: 44px; padding: 0 18px; font-weight: 600; }
+html { color-scheme: dark; }
+.app { max-width: 480px; height: 100dvh; margin: 0 auto; display: flex; flex-direction: column; }
+@media (min-width: 560px) and (min-height: 900px) { .app { height: 880px; margin-top: 10px; } }
+nav { display: grid; grid-template-columns: repeat(4, 1fr); padding: 6px 12px 0; }
+nav button { min-height: 48px; color: var(--soft); border-bottom: 3px solid transparent; }
+nav button[aria-current=step] { color: var(--ink); font-weight: 700; border-color: var(--coral); }
+.screen { flex: 1; min-height: 0; overflow-y: auto; padding: 20px; }
+h1 { font-size: 26px; line-height: 1.3; margin: 0 0 16px; } h2 { font-size: 20px; margin: 28px 0 8px; }
+.text { min-height: 44px; color: var(--soft); text-decoration: underline; text-underline-offset: 4px; }
+#demo { display: flex; justify-content: space-between; align-items: center; padding: 0 20px; font-size: 15px; color: var(--soft); background: var(--deep); }
+
+.member { display: flex; align-items: center; justify-content: space-between; min-height: 56px; font-size: 20px; border-bottom: 1px solid var(--line); }
+.x { color: var(--soft); }
+#add-member { display: flex; gap: 10px; margin: 16px 0 8px; }
+#add-member input { flex: 1; min-height: 52px; border-radius: 10px; padding: 0 16px; background: var(--key); }
+#add-member button { border-radius: 10px; padding: 0 20px; background: var(--key); font-weight: 700; }
+
+#s-items { padding: 0; display: flex; flex-direction: column; overflow: hidden; }
+#items { flex: 1; min-height: 48px; overflow-y: auto; padding: 8px 12px; background: var(--deep); }
+.order { width: 100%; min-height: 48px; padding: 4px 8px; display: flex; align-items: center; gap: 10px; text-align: left; border-radius: 8px; }
+.order span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .order small { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; color: var(--soft); } .order small.err { color: var(--alert); }
+.order em { font-style: normal; font-variant-numeric: tabular-nums; font-weight: 600; }
+.order[aria-current=true] { background: var(--key); }
+.display { display: flex; align-items: center; gap: 12px; padding: 6px 20px 0; }
+.display input { flex: 1; background: none; border-bottom: 1px solid var(--line); }
+.display input:focus { outline: 0; border-color: var(--coral); }
+#amount { font-size: 52px; line-height: 1.25; font-weight: 300; font-variant-numeric: tabular-nums; white-space: nowrap; }
+#amount.zero { color: var(--soft); }
+#who { display: flex; flex-wrap: wrap; gap: 8px; padding: 8px 12px; max-height: 120px; overflow-y: auto; }
+.pill { background: var(--key); border-radius: 10px; }
+#who .pill { flex: 1 0 auto; min-height: 48px; }
+.pill[aria-pressed=true] { background: var(--coral); color: var(--deep); font-weight: 700; }
+.pad { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; padding: 0 12px 10px; }
+.pad button { min-height: 50px; border-radius: 10px; background: var(--key); font-size: 22px; font-variant-numeric: tabular-nums; }
+.pad button:active { background: var(--line); }
+.pad .fn { font-size: 17px; background: none; box-shadow: inset 0 0 0 1px var(--line); }
+.pad .ok { grid-column: span 2; font-size: 17px; font-weight: 700; background: var(--ink); color: var(--deep); }
+.pad .ok[aria-disabled=true] { background: none; box-shadow: inset 0 0 0 1px var(--line); color: var(--alert); font-weight: 400; }
+
+.row .num { width: 112px; background: var(--key); border-radius: 10px; padding: 0 12px; }
+#transfers { list-style: none; margin: 0 0 24px; padding: 0; }
+#transfers li { padding: 10px 0 14px; border-bottom: 1px solid var(--line); }
+#transfers span { display: block; overflow-wrap: anywhere; font-size: 20px; } #transfers strong { font-size: 56px; line-height: 1.15; font-weight: 300; color: var(--coral); }
+.bar { background: var(--deep); padding: 10px 20px calc(10px + env(safe-area-inset-bottom)); min-height: 76px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+#ask { color: var(--soft); }
+#main { min-height: 52px; border-radius: 10px; padding: 6px 18px; background: var(--coral); color: var(--deep); font-weight: 700; line-height: 1.3; }
+#main.missing { background: none; box-shadow: inset 0 0 0 1.5px var(--alert); color: var(--alert); }
+.toast { top: 60px; background: var(--ink); color: var(--deep); border-radius: 10px; } .toast button { text-decoration: underline; text-underline-offset: 4px; }
+dialog { background: var(--key); border-radius: 14px; } dialog::backdrop { background: rgb(5 12 20 / .7); } dialog button { border-radius: 10px; } .danger { background: var(--coral); color: var(--deep); }
+</style>
+</head>
+<body>
+<div class="app">
+  <nav aria-label="步驟"><button data-act="tab" data-id="members">誰有來</button><button data-act="tab" data-id="items">餐點</button><button data-act="tab" data-id="payer">付款</button><button data-act="tab" data-id="result">結果</button></nav>
+  <p id="demo"><span>目前是示範資料</span><button class="text" data-act="start">清空，換我填</button></p>
+  <div class="screen" id="s-members"><h1 data-title></h1><div id="members"></div>
+<form id="add-member"><input id="new-name" aria-label="名字" placeholder="輸入名字" maxlength="20" autocomplete="off" enterkeyhint="done"><button>加入</button></form>
+<p class="err" id="name-err" role="alert" hidden></p><button class="text" data-act="clear" style="margin-top:16px">清除重來</button></div>
+  <div class="screen" id="s-items">
+    <div id="items"></div>
+    <div class="display"><input data-field="name" id="dish-name" aria-label="菜名" placeholder="菜名可不填" maxlength="30"><output id="amount" aria-label="金額"></output></div>
+    <div id="who" role="group" aria-label="誰吃的"></div>
+    <div class="pad" id="pad"></div>
+  </div>
+  <div class="screen" id="s-payer"><h1>誰先付</h1><div id="payer"></div><button class="text" data-act="multi" id="multi"></button><h2>服務費和折扣</h2><div class="row"><span>服務費</span><div class="pills" id="service"></div></div>
+<div class="row" id="custom-row"><label for="custom">自訂服務費</label><span class="unit"><input class="num" id="custom" inputmode="decimal" maxlength="4" placeholder="0">%</span></div>
+<div class="row"><label for="discount">折扣</label><span class="unit"><input class="num" id="discount" inputmode="numeric" maxlength="7" placeholder="0">元</span></div></div>
+  <div class="screen" id="s-result"><h1>誰給誰多少</h1><p class="note" id="pending"></p><ul id="transfers"></ul><dl id="shares"></dl><button class="text" data-act="copy" id="copy">複製文字</button></div>
+  <div class="bar"><div><div class="sum"><small>總計</small><span id="total"></span></div><div id="ask">和帳單一樣嗎？</div></div><button id="main" data-act="main"></button></div>
+</div>
+<div class="toast" id="toast" role="status" hidden><span></span><button data-act="undo">復原</button></div>
+<dialog id="confirm"><p></p><div><button data-act="no">取消</button><button data-act="yes" class="danger">清除</button></div></dialog>
+<script>
+const $ = s => document.querySelector(s);
+const KEY = 'dinner-split-prototype';
+const fmt = n => n.toLocaleString('en-US');
+const esc = s => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const uid = () => Math.random().toString(36).slice(2, 9);
+const today = () => { const d = new Date(); return `${d.getMonth() + 1}/${d.getDate()}`; };
+
+const blankItem = () => ({ id: uid(), name: '', amount: '', who: [] });
+const empty = () => ({ demo: false, date: null, members: [], items: [blankItem()], service: '0', custom: '', discount: '', multi: false, payer: null, paid: {} });
+const demo = () => ({ ...empty(), demo: true, date: today(), service: '10', payer: 'a',
+  members: [{ id: 'a', name: '小明' }, { id: 'b', name: '小華' }, { id: 'c', name: '小美' }],
+  items: [{ id: 'i1', name: '牛排', amount: '320', who: ['a'] }, { id: 'i2', name: '火鍋', amount: '450', who: ['b'] }, { id: 'i3', name: '義大利麵', amount: '280', who: ['c'] }] });
+
+let state;
+try { state = JSON.parse(localStorage.getItem(KEY)); } catch {}
+state ||= demo();
+
+/* ---------- 計算 ---------- */
+function calc(s) {
+  const items = s.items.filter(i => i.amount || i.name || i.who.length);
+  const subtotal = items.reduce((n, i) => n + Number(i.amount), 0);
+  const pct = Number(s.service === 'custom' ? s.custom : s.service) || 0;
+  const discount = Number(s.discount) || 0;
+  const gross = Math.round(subtotal * (100 + pct) / 100 + 1e-9);
+  const total = Math.max(0, gross - discount);
+
+  const weight = Object.fromEntries(s.members.map(m => [m.id, 0]));
+  items.forEach(i => i.who.forEach(id => weight[id] += Number(i.amount) / i.who.length));
+  const rows = s.members.map((m, order) => {
+    const exact = subtotal ? total * weight[m.id] / subtotal : 0;
+    const share = Math.floor(exact + 1e-7);
+    return { ...m, order, share, rest: exact - share, ate: weight[m.id] > 0 };
+  });
+
+  const noAmount = items.find(i => !Number(i.amount));
+  const noWho = items.filter(i => !i.who.length);
+  const paidSum = s.members.reduce((n, m) => n + (Number(s.paid[m.id]) || 0), 0);
+  let missing = null;
+  if (s.members.length < 2) missing = ['至少加入 2 個人', '#s-members'];
+  else if (!items.length) missing = ['還沒填餐點', '#s-items'];
+  else if (noAmount) missing = ['有 1 道沒填金額', `[data-item="${noAmount.id}"]`];
+  else if (noWho.length) missing = [`還有 ${noWho.length} 道沒選誰吃`, `[data-item="${noWho[0].id}"]`];
+  else if (discount > gross) missing = ['折扣比總計還多', '#s-extra'];
+  else if (!s.multi && !s.payer) missing = ['還沒選誰先付', '#s-payer'];
+  else if (s.multi && paidSum !== total) missing = [paidSum < total ? `代墊還差 ${fmt(total - paidSum)} 元` : `代墊多了 ${fmt(paidSum - total)} 元`, '#s-payer'];
+  if (missing) return { total, pct, discount, missing };
+
+  let left = total - rows.reduce((n, r) => n + r.share, 0);
+  [...rows].sort((a, b) => Math.abs(b.rest - a.rest) > 1e-7 ? b.rest - a.rest : a.order - b.order)
+    .forEach(r => { if (left > 0) { r.share++; left--; } });
+  rows.forEach(r => { r.paid = s.multi ? Number(s.paid[r.id]) || 0 : r.id === s.payer ? total : 0; r.net = r.paid - r.share; });
+
+  const net = rows.map(r => ({ name: r.name, net: r.net })), transfers = [];
+  for (;;) {
+    const to = net.reduce((a, b) => b.net > a.net ? b : a), from = net.reduce((a, b) => b.net < a.net ? b : a);
+    if (to.net <= 0) break;
+    const amount = Math.min(to.net, -from.net);
+    transfers.push({ from: from.name, to: to.name, amount });
+    to.net -= amount; from.net += amount;
+  }
+  return { total, pct, discount, rows, transfers };
+}
+
+function message(s, r) {
+  const extra = [r.pct && `含服務費 ${r.pct}%`, r.discount && `已折 ${fmt(r.discount)} 元`].filter(Boolean).join('，');
+  return [`🍽 ${s.date || today()} 聚餐，共 ${fmt(r.total)} 元${extra ? `（${extra}）` : ''}`,
+    r.rows.map(m => `${m.name} ${fmt(m.share)}`).join('｜'), '',
+    r.rows.filter(m => m.paid).map(m => `${m.name}先付 ${fmt(m.paid)}`).join('、'),
+    ...(r.transfers.length ? r.transfers.map(t => `→ ${t.from}給${t.to} ${fmt(t.amount)}`) : ['不用互相轉帳'])].join('\n');
+}
+
+/* ---------- 共用操作：餐點一次編輯一道，cur 是目前這道 ---------- */
+let result, undoState = null, toastTimer, cur;
+const isBlank = i => !i.amount && !i.name && !i.who.length;
+const item = () => state.items.find(i => i.id === cur);
+const nameOf = id => state.members.find(m => m.id === id).name;
+const setHTML = (el, html) => {
+  if (el._html === html) return;
+  const f = el.contains(document.activeElement) && document.activeElement.dataset;
+  el.innerHTML = el._html = html;
+  if (f && f.act) [...el.querySelectorAll(`[data-act="${f.act}"]`)].find(b => b.dataset.id === f.id)?.focus({ preventScroll: true });
+};
+const setVal = (el, v) => { if (el.value !== v) el.value = v; };
+const btn = (act, id, label, on) => `<button class="pill" data-act="${act}" data-id="${id}" aria-pressed="${on}">${esc(label)}</button>`;
+
+function refresh() {
+  if (!state.items.length) state.items.push(blankItem());
+  if (!item()) cur = state.items.at(-1).id;
+  result = calc(state);
+  document.querySelectorAll('[data-title]').forEach(e => e.textContent = `${state.date || today()} 聚餐`);
+  $('#demo').hidden = !state.demo;
+  $('#total').textContent = fmt(result.total);
+  $('#ask').hidden = !result.total;
+  setHTML($('#service'), [['0', '無'], ['10', '10%'], ['custom', '自訂']].map(([v, l]) => btn('service', v, l, state.service === v)).join(''));
+  $('#custom-row').hidden = state.service !== 'custom';
+  setVal($('#custom'), state.custom); setVal($('#discount'), state.discount);
+  setHTML($('#payer'), !state.members.length ? '<p class="note">先加入名字</p>' : state.multi
+    ? state.members.map(m => `<div class="row"><label for="p-${m.id}">${esc(m.name)}</label><span class="unit"><input class="num" id="p-${m.id}" data-paid="${m.id}" placeholder="0" inputmode="numeric" maxlength="7">元</span></div>`).join('')
+    : `<div class="pills">${state.members.map(m => btn('payer', m.id, m.name, state.payer === m.id)).join('')}</div>`);
+  document.querySelectorAll('[data-paid]').forEach(e => setVal(e, state.paid[e.dataset.paid] || ''));
+  $('#multi').textContent = state.multi ? '改成一人付' : '不只一人付';
+  $('#multi').hidden = state.members.length < 2;
+  setHTML($('#members'), state.members.map(m => `<span class="member"><span>${esc(m.name)}</span><button class="x" data-act="del-member" data-id="${m.id}" aria-label="移除${esc(m.name)}">×</button></span>`).join(''));
+  const ok = !result.missing;
+  $('#pending').hidden = ok;
+  $('#pending').textContent = ok ? '' : `${result.missing[0]}，補齊後就會算出來。`;
+  setHTML($('#shares'), !ok ? '' : result.rows.map(r => `<div><dt>${esc(r.name)}${r.ate ? '應付' : '（沒有餐點）'}</dt><dd>${fmt(r.share)}</dd></div>`).join(''));
+  $('#copy').hidden = !ok;
+  view(ok);
+  updateMain();
+  try { localStorage.setItem(KEY, JSON.stringify(state)); } catch {}
+}
+function updateMain() {
+  $('#main').classList.toggle('missing', !!result.missing);
+  $('#main').textContent = result.missing ? result.missing[0] : seen() ? '分享到 LINE' : '看結果';
+}
+function hideToast() { $('#toast').hidden = true; undoState = null; clearTimeout(toastTimer); }
+function toast(text, before) {
+  hideToast(); undoState = before || null;
+  $('#toast span').textContent = text; $('#toast button').hidden = !before; $('#toast').hidden = false;
+  toastTimer = setTimeout(hideToast, before ? 8000 : 2500);
+}
+function changed() { state.date ||= today(); hideToast(); }
+function remove(label, fn) { const before = JSON.stringify(state); changed(); fn(); refresh(); toast(`已刪除${label}`, before); }
+function reset() { hideToast(); state = empty(); cur = null; onReset(); refresh(); $('#new-name').focus({ preventScroll: true }); }
+
+const acts = {
+  who(id) { changed(); const i = item(); i.who = i.who.includes(id) ? i.who.filter(w => w !== id) : [...i.who, id]; },
+  all() { changed(); const i = item(); i.who = i.who.length < state.members.length ? state.members.map(m => m.id) : []; },
+  service(id) { changed(); state.service = id; },
+  payer(id) { changed(); state.payer = id; },
+  multi() { changed(); state.multi = !state.multi; if (state.multi && state.payer && !Object.values(state.paid).some(Number)) state.paid = { [state.payer]: String(result.total) }; },
+  sel(id) { cur = id; onSelect(); },
+  next() { let b = state.items.find(isBlank); if (!b) { changed(); b = blankItem(); state.items.push(b); } cur = b.id; onSelect(true); },
+  'del-item'() { const i = item(); if (isBlank(i) && state.items.length === 1) return; remove(i.name || '1 道餐點', () => state.items = state.items.filter(x => x !== i)); return true; },
+  'del-member'(id) {
+    remove(nameOf(id), () => {
+      state.members = state.members.filter(m => m.id !== id);
+      state.items.forEach(i => i.who = i.who.filter(w => w !== id));
+      delete state.paid[id];
+      if (state.payer === id) state.payer = null;
+      if (state.members.length < 2) state.multi = false;
+    });
+    return true;
+  },
+  start() { reset(); return true; },
+  clear() { $('#confirm p').textContent = `清除 ${state.date || today()} 聚餐的所有內容？`; $('#confirm').showModal(); return true; },
+  no() { $('#confirm').close(); return true; },
+  yes() { $('#confirm').close(); reset(); return true; },
+  undo() { state = JSON.parse(undoState); hideToast(); },
+  async copy() {
+    try { await navigator.clipboard.writeText(message(state, result)); toast('已複製'); }
+    catch { toast('這個瀏覽器不能複製，請改用分享到 LINE'); }
+  },
+  main() {
+    if (result.missing) {
+      const where = result.missing[1], m = where.match(/data-item="(.+)"/);
+      if (m) cur = m[1];
+      jump(m ? 'item' : where.slice(3));
+    } else if (!seen()) jump('result');
+    else window.open('https://line.me/R/share?text=' + encodeURIComponent(message(state, result)), '_blank', 'noopener');
+  },
+};
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-act]');
+  if (b && acts[b.dataset.act](b.dataset.id) !== true) refresh();
+});
+document.addEventListener('input', e => {
+  const el = e.target;
+  if (el.id === 'new-name') { $('#name-err').hidden = true; return; }
+  changed();
+  if (el.id === 'custom') el.value = state.custom = el.value.replace(/[^\d.]/g, '').replace(/(\..*)\./g, '$1');
+  else if (el.classList.contains('num')) el.value = el.value.replace(/\D/g, '').replace(/^0+(?=\d)/, '');
+  if (el.id === 'discount') state.discount = el.value;
+  if (el.dataset.paid) state.paid[el.dataset.paid] = el.value;
+  if (el.dataset.field) item()[el.dataset.field] = el.value;
+  refresh();
+});
+$('#add-member').addEventListener('submit', e => {
+  e.preventDefault();
+  const name = $('#new-name').value.trim();
+  if (!name) return $('#new-name').focus();
+  if (state.members.some(m => m.name === name)) {
+    $('#name-err').textContent = `已經有${name}了，換個名字才分得出來。`; $('#name-err').hidden = false; return;
+  }
+  changed(); state.members.push({ id: uid(), name }); $('#new-name').value = ''; refresh(); $('#new-name').focus();
+});
+/* ---------- C：計算機 ---------- */
+let tab = state.members.length < 2 ? 'members' : 'items';
+const seen = () => tab === 'result';
+const onReset = () => { tab = 'members'; };
+const onSelect = () => {};
+const jump = to => { tab = to === 'item' ? 'items' : to === 'extra' ? 'payer' : to; };
+acts.tab = id => { tab = id; };
+acts.key = k => {
+  changed();
+  const i = item();
+  i.amount = k === 'back' ? i.amount.slice(0, -1) : (i.amount + k).replace(/^0+/, '').slice(0, 7);
+};
+acts.save = () => { if (!Number(item().amount) || !item().who.length) return; acts.next(); };
+$('#pad').innerHTML = ['7', '8', '9', 'back', '4', '5', '6', 'all', '1', '2', '3', 'del-item', '0', '00'].map(k =>
+  k === 'back' ? '<button class="fn" data-act="key" data-id="back" aria-label="刪一個數字">⌫</button>'
+  : k === 'all' ? '<button class="fn" data-act="all">全部</button>'
+  : k === 'del-item' ? '<button class="fn" data-act="del-item">刪這道</button>'
+  : `<button data-act="key" data-id="${k}">${k}</button>`).join('') + '<button class="ok" data-act="save" id="save"></button>';
+let shown;
+function view(ok) {
+  const i = item();
+  ['members', 'items', 'payer', 'result'].forEach(t => $('#s-' + t).hidden = t !== tab);
+  document.querySelectorAll('nav button').forEach(b => b.dataset.id === tab ? b.setAttribute('aria-current', 'step') : b.removeAttribute('aria-current'));
+  setVal($('#dish-name'), i.name);
+  $('#amount').textContent = i.amount ? fmt(Number(i.amount)) : '0';
+  $('#amount').classList.toggle('zero', !i.amount);
+  setHTML($('#who'), state.members.length ? state.members.map(m => btn('who', m.id, m.name, i.who.includes(m.id))).join('') : '<p class="note" style="padding:10px 8px">先到「誰有來」加入名字</p>');
+  const why = !Number(i.amount) ? '先按金額' : !i.who.length ? '再選誰吃的' : '';
+  $('#save').textContent = why || '記好，下一道'; $('#save').setAttribute('aria-disabled', !!why);
+  const list = state.items.filter(x => !isBlank(x));
+  setHTML($('#items'), list.length ? list.map(x => `<button class="order" data-act="sel" data-id="${x.id}" aria-current="${x.id === cur}"><span>${esc(x.name) || `第 ${state.items.indexOf(x) + 1} 道`}</span><small class="${x.who.length ? '' : 'err'}">${x.who.length ? (x.who.length === state.members.length && x.who.length > 1 ? '全部的人' : x.who.map(w => esc(nameOf(w))).join('、')) : '還沒選誰吃'}</small><em>${x.amount ? fmt(Number(x.amount)) : ''}</em></button>`).join('') : '<p class="note" style="padding:12px 8px">照著帳單，一道一道按。</p>');
+  if (shown !== cur + tab) { shown = cur + tab; const l = $('#items'), c = l.querySelector('[aria-current=true]'); if (c) c.scrollIntoView({ block: 'nearest' }); else l.scrollTop = l.scrollHeight; }
+  setHTML($('#transfers'), !ok ? '' : result.transfers.length ? result.transfers.map(t => `<li><span>${esc(t.from)}給${esc(t.to)}</span><strong>${fmt(t.amount)}</strong></li>`).join('') : '<li><span>不用互相轉帳</span></li>');
+}
+document.addEventListener('keydown', e => {
+  if (tab !== 'items' || $('#confirm').open || e.target.matches('input') || e.metaKey || e.ctrlKey) return;
+  if (/^\d$/.test(e.key)) acts.key(e.key); else if (e.key === 'Backspace') acts.key('back'); else return;
+  refresh();
+});
+cur = (state.demo ? state.items[0] : state.items.at(-1))?.id;
+refresh();
+</script>
+</body>
+</html>

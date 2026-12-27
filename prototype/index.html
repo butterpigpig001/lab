@@ -1,0 +1,385 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>聚餐分攤</title>
+<!-- 原型：用來確認畫面與流程，不是正式版程式碼 -->
+<style>
+:root {
+  --table: #E6EBE8; --paper: #FFFFFF; --ink: #1F4A3A; --soft: #567265;
+  --rule: #C3D2CA; --tint: #F1F5F3; --pen: #2340C8; --warn: #B3361E;
+  --bar: 84px;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0; background: var(--table); color: var(--ink);
+  font: 400 17px/1.5 "PingFang TC", "Noto Sans TC", "Noto Sans CJK TC", "Microsoft JhengHei", system-ui, sans-serif;
+  padding-bottom: calc(var(--bar) + env(safe-area-inset-bottom));
+}
+button, input { font: inherit; color: inherit; }
+button { background: none; border: 0; padding: 0; cursor: pointer; touch-action: manipulation; }
+:focus-visible { outline: 2px solid var(--pen); outline-offset: 2px; border-radius: 4px; }
+[hidden] { display: none !important; }
+
+.slip { max-width: 480px; margin: 0 auto; background: var(--paper); padding: 20px 20px 32px; }
+header { display: flex; justify-content: space-between; align-items: center; }
+h1 { font-size: 26px; line-height: 1.3; font-weight: 700; margin: 0; }
+h2 { font-size: 17px; font-weight: 700; margin: 0 0 4px; }
+section { margin-top: 32px; scroll-margin-top: 16px; }
+.text { min-height: 44px; color: var(--soft); text-decoration: underline; text-underline-offset: 4px; text-decoration-color: var(--rule); }
+.demo { margin: 8px 0 0; background: var(--tint); padding: 4px 12px; border-radius: 6px; display: flex; justify-content: space-between; align-items: center; gap: 12px; font-size: 15px; }
+
+input { min-height: 44px; border: 0; border-bottom: 1px solid var(--rule); background: transparent; border-radius: 0; padding: 0 2px; min-width: 0; }
+input::placeholder { color: var(--soft); opacity: 1; font-weight: 400; }
+input:focus { outline: 0; border-radius: 0; border-bottom: 2px solid var(--pen); }
+.num { text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; }
+
+.names { display: flex; flex-wrap: wrap; column-gap: 4px; }
+.member { display: inline-flex; align-items: center; padding-left: 10px; margin: 0 4px 6px 0; background: var(--tint); border-radius: 6px; }
+.member span { max-width: 9em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.x { width: 40px; height: 44px; color: var(--soft); font-size: 20px; line-height: 1; }
+.add-member { display: flex; gap: 12px; }
+.add-member input { flex: 1; }
+.add { min-height: 44px; font-weight: 600; white-space: nowrap; }
+.note { font-size: 15px; color: var(--soft); margin: 4px 0 0; }
+.err { font-size: 15px; color: var(--warn); margin: 4px 0 0; }
+
+/* 圈選：像用原子筆在單子上圈名字 */
+.pick { position: relative; min-width: 52px; min-height: 44px; padding: 0 12px; }
+.pick b { font-weight: 400; display: block; max-width: 9em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pick svg { position: absolute; inset: 3px 0; width: 100%; height: calc(100% - 6px); overflow: visible; visibility: hidden; pointer-events: none; }
+.pick path { fill: none; stroke: var(--pen); stroke-width: 2.2; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.pick[aria-pressed=true] { color: var(--pen); }
+.pick[aria-pressed=true] b { font-weight: 700; }
+.pick[aria-pressed=true] svg { visibility: visible; }
+.pick.draw path { animation: draw .18s ease-out; }
+@keyframes draw { from { stroke-dasharray: var(--len); stroke-dashoffset: var(--len); } to { stroke-dasharray: var(--len); stroke-dashoffset: 0; } }
+
+.item { padding: 8px 0 6px; border-bottom: 1px solid var(--rule); scroll-margin-top: 16px; }
+.item .line { display: flex; gap: 12px; }
+.item .line input { border-bottom-color: transparent; }
+.item .line input:focus { border-bottom-color: var(--pen); }
+.item .dish { flex: 1; }
+.item .amount { width: 104px; font-size: 20px; }
+.item .who { display: flex; align-items: flex-start; }
+.item .names { flex: 1; margin-left: -10px; }
+.item .x { margin-right: -12px; }
+
+.row { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px; }
+.row .names { justify-content: flex-end; }
+.row .num { width: 104px; }
+.unit { display: flex; align-items: center; gap: 6px; }
+
+#transfers { list-style: none; padding: 0; margin: 4px 0 0; }
+#transfers li { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--rule); }
+#transfers span { overflow-wrap: anywhere; }
+#transfers strong { font-size: 32px; line-height: 1.2; font-variant-numeric: tabular-nums; }
+#shares { margin: 16px 0 0; }
+#shares div { display: flex; justify-content: space-between; padding: 3px 0; font-size: 16px; }
+#shares dd { margin: 0; font-variant-numeric: tabular-nums; }
+
+.bar { position: fixed; inset: auto 0 0; background: var(--ink); color: #fff; padding-bottom: env(safe-area-inset-bottom); }
+.bar > div { max-width: 480px; min-height: var(--bar); margin: 0 auto; padding: 10px 20px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.sum { font-size: 24px; line-height: 1.2; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.sum small { font-size: 15px; font-weight: 400; margin-right: 6px; }
+.ask { font-size: 14px; color: #D5E2DB; white-space: nowrap; }
+#main { min-height: 52px; padding: 6px 18px; border-radius: 8px; background: var(--pen); color: #fff; font-weight: 700; line-height: 1.3; }
+#main.missing { background: #fff; color: var(--warn); }
+.bar :focus-visible { outline-color: #fff; }
+
+.toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(var(--bar) + 12px + env(safe-area-inset-bottom)); width: min(440px, calc(100% - 40px)); background: #fff; color: var(--ink); box-shadow: 0 4px 20px rgb(31 74 58 / .28); border-radius: 8px; padding: 4px 16px; min-height: 52px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.toast button { min-height: 44px; min-width: 44px; color: var(--pen); font-weight: 700; }
+dialog { border: 0; border-radius: 10px; color: var(--ink); padding: 24px; width: min(360px, calc(100% - 40px)); }
+dialog::backdrop { background: rgb(20 40 32 / .5); }
+dialog p { margin: 0 0 20px; font-weight: 600; }
+dialog div { display: flex; justify-content: flex-end; gap: 12px; }
+dialog button { min-height: 44px; padding: 0 16px; border-radius: 8px; font-weight: 600; }
+dialog .danger { background: var(--warn); color: #fff; }
+@media (min-width: 560px) { .slip { margin-top: 24px; margin-bottom: 24px; padding: 28px 32px 36px; } .bar > div { padding-inline: 32px; } }
+@media (prefers-reduced-motion: reduce) { .pick.draw path { animation: none; } }
+</style>
+</head>
+<body>
+<main class="slip">
+  <header><h1 id="title"></h1><button class="text" id="clear">清除重來</button></header>
+  <p class="demo" id="demo"><span>目前是示範資料</span><button class="text" id="start">清空，換我填</button></p>
+
+  <section id="s-members"><h2>誰有來</h2>
+    <div class="names" id="members"></div>
+    <form class="add-member" id="add-member"><input id="new-name" aria-label="名字" placeholder="輸入名字" maxlength="20" autocomplete="off" enterkeyhint="done"><button class="add">加入</button></form>
+    <p class="err" id="name-err" role="alert" hidden></p>
+  </section>
+
+  <section id="s-items"><h2>點了什麼</h2>
+    <div id="items"></div>
+    <button class="add" id="add-item">＋ 下一道</button>
+  </section>
+
+  <section id="s-extra"><h2>服務費和折扣</h2>
+    <div class="row"><span>服務費</span><div class="names" id="service"></div></div>
+    <div class="row" id="custom-row"><label for="custom">自訂服務費</label><span class="unit"><input class="num" id="custom" inputmode="decimal" maxlength="4" placeholder="0">%</span></div>
+    <div class="row"><label for="discount">折扣</label><span class="unit"><input class="num" id="discount" inputmode="numeric" maxlength="7" placeholder="0">元</span></div>
+  </section>
+
+  <section id="s-payer"><h2>誰先付</h2>
+    <div id="payer"></div>
+    <button class="text" id="multi"></button>
+  </section>
+
+  <section id="s-result"><h2>誰給誰多少</h2>
+    <p class="note" id="pending"></p>
+    <ul id="transfers"></ul>
+    <dl id="shares"></dl>
+    <button class="text" id="copy">複製文字</button>
+  </section>
+</main>
+
+<div class="bar"><div>
+  <div><div class="sum"><small>總計</small><span id="total"></span></div><div class="ask" id="ask">和帳單一樣嗎？</div></div>
+  <button id="main"></button>
+</div></div>
+<div class="toast" id="toast" role="status" hidden><span></span><button>復原</button></div>
+<dialog id="confirm"><p></p><div><button id="no">取消</button><button id="yes" class="danger">清除</button></div></dialog>
+
+<script>
+const $ = s => document.querySelector(s);
+const KEY = 'dinner-split-prototype';
+const fmt = n => n.toLocaleString('en-US');
+const esc = s => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const uid = () => Math.random().toString(36).slice(2, 9);
+const today = () => { const d = new Date(); return `${d.getMonth() + 1}/${d.getDate()}`; };
+const RING = '<svg viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden="true"><path d="M20 7C45-1 93 1 96 18C99 34 62 40 37 38C11 36 1 28 4 17C7 6 32 1 64 4"/></svg>';
+const pick = (act, id, label, on) => `<button class="pick" data-act="${act}" data-id="${id}" aria-pressed="${on}"><b>${esc(label)}</b>${RING}</button>`;
+
+const blankItem = () => ({ id: uid(), name: '', amount: '', who: [] });
+const empty = () => ({ demo: false, date: null, members: [], items: [blankItem()], service: '0', custom: '', discount: '', multi: false, payer: null, paid: {} });
+const demo = () => ({ ...empty(), demo: true, date: today(), service: '10', payer: 'a',
+  members: [{ id: 'a', name: '小明' }, { id: 'b', name: '小華' }, { id: 'c', name: '小美' }],
+  items: [{ id: 'i1', name: '牛排', amount: '320', who: ['a'] }, { id: 'i2', name: '火鍋', amount: '450', who: ['b'] }, { id: 'i3', name: '義大利麵', amount: '280', who: ['c'] }] });
+
+let state;
+try { state = JSON.parse(localStorage.getItem(KEY)); } catch {}
+state ||= demo();
+
+/* ---------- 計算 ---------- */
+function calc(s) {
+  const items = s.items.filter(i => i.amount || i.name || i.who.length);
+  const subtotal = items.reduce((n, i) => n + Number(i.amount), 0);
+  const pct = Number(s.service === 'custom' ? s.custom : s.service) || 0;
+  const discount = Number(s.discount) || 0;
+  const gross = Math.round(subtotal * (100 + pct) / 100 + 1e-9);
+  const total = Math.max(0, gross - discount);
+
+  const weight = Object.fromEntries(s.members.map(m => [m.id, 0]));
+  items.forEach(i => i.who.forEach(id => weight[id] += Number(i.amount) / i.who.length));
+  const rows = s.members.map((m, order) => {
+    const exact = subtotal ? total * weight[m.id] / subtotal : 0;
+    const share = Math.floor(exact + 1e-7);
+    return { ...m, order, share, rest: exact - share, ate: weight[m.id] > 0 };
+  });
+
+  const noAmount = items.find(i => !Number(i.amount));
+  const noWho = items.filter(i => !i.who.length);
+  const paidSum = s.members.reduce((n, m) => n + (Number(s.paid[m.id]) || 0), 0);
+  let missing = null;
+  if (s.members.length < 2) missing = ['至少加入 2 個人', '#s-members'];
+  else if (!items.length) missing = ['還沒填餐點', '#s-items'];
+  else if (noAmount) missing = ['有 1 道沒填金額', `[data-item="${noAmount.id}"]`];
+  else if (noWho.length) missing = [`還有 ${noWho.length} 道沒選誰吃`, `[data-item="${noWho[0].id}"]`];
+  else if (discount > gross) missing = ['折扣比總計還多', '#s-extra'];
+  else if (!s.multi && !s.payer) missing = ['還沒選誰先付', '#s-payer'];
+  else if (s.multi && paidSum !== total) missing = [paidSum < total ? `代墊還差 ${fmt(total - paidSum)} 元` : `代墊多了 ${fmt(paidSum - total)} 元`, '#s-payer'];
+  if (missing) return { total, pct, discount, missing };
+
+  let left = total - rows.reduce((n, r) => n + r.share, 0);
+  [...rows].sort((a, b) => Math.abs(b.rest - a.rest) > 1e-7 ? b.rest - a.rest : a.order - b.order)
+    .forEach(r => { if (left > 0) { r.share++; left--; } });
+  rows.forEach(r => { r.paid = s.multi ? Number(s.paid[r.id]) || 0 : r.id === s.payer ? total : 0; r.net = r.paid - r.share; });
+
+  const net = rows.map(r => ({ name: r.name, net: r.net })), transfers = [];
+  for (;;) {
+    const to = net.reduce((a, b) => b.net > a.net ? b : a), from = net.reduce((a, b) => b.net < a.net ? b : a);
+    if (to.net <= 0) break;
+    const amount = Math.min(to.net, -from.net);
+    transfers.push({ from: from.name, to: to.name, amount });
+    to.net -= amount; from.net += amount;
+  }
+  return { total, pct, discount, rows, transfers };
+}
+
+function message(s, r) {
+  const extra = [r.pct && `含服務費 ${r.pct}%`, r.discount && `已折 ${fmt(r.discount)} 元`].filter(Boolean).join('，');
+  return [`🍽 ${s.date || today()} 聚餐，共 ${fmt(r.total)} 元${extra ? `（${extra}）` : ''}`,
+    r.rows.map(m => `${m.name} ${fmt(m.share)}`).join('｜'), '',
+    r.rows.filter(m => m.paid).map(m => `${m.name}先付 ${fmt(m.paid)}`).join('、'),
+    ...(r.transfers.length ? r.transfers.map(t => `→ ${t.from}給${t.to} ${fmt(t.amount)}`) : ['不用互相轉帳'])].join('\n');
+}
+
+/* ---------- 畫面 ---------- */
+let result, resultSeen = false, undoState = null, toastTimer;
+
+function render() {
+  $('#members').innerHTML = state.members.map(m => `<span class="member"><span>${esc(m.name)}</span><button class="x" data-act="del-member" data-id="${m.id}" aria-label="移除${esc(m.name)}">×</button></span>`).join('');
+  $('#items').innerHTML = state.items.map(i => `<div class="item" data-item="${i.id}">
+    <div class="line"><input class="dish" data-field="name" value="${esc(i.name)}" placeholder="菜名（可不填）" aria-label="菜名" maxlength="30"><input class="amount num" data-field="amount" value="${i.amount}" placeholder="金額" aria-label="金額" inputmode="numeric" maxlength="7"></div>
+    <div class="who"><div class="names" role="group" aria-label="誰吃的">${state.members.length ? state.members.map(m => pick('who', m.id, m.name, i.who.includes(m.id))).join('') + (state.members.length > 1 ? `<button class="pick" data-act="all"><b>全部</b></button>` : '') : '<p class="note" style="margin-left:10px">先在上面加入名字</p>'}</div>
+    <button class="x" data-act="del-item" data-id="${i.id}" aria-label="刪除${esc(i.name) || '這道'}">×</button></div><p class="err" hidden>還沒選誰吃</p></div>`).join('');
+  $('#service').innerHTML = [['0', '無'], ['10', '10%'], ['custom', '自訂']].map(([v, l]) => pick('service', v, l, state.service === v)).join('');
+  $('#custom').value = state.custom;
+  $('#discount').value = state.discount;
+  $('#payer').innerHTML = !state.members.length ? '<p class="note">先在上面加入名字</p>' : state.multi
+    ? state.members.map(m => `<div class="row"><label for="p-${m.id}">${esc(m.name)}</label><span class="unit"><input class="num" id="p-${m.id}" data-paid="${m.id}" value="${state.paid[m.id] || ''}" placeholder="0" inputmode="numeric" maxlength="7">元</span></div>`).join('')
+    : `<div class="names" style="margin-left:-10px">${state.members.map(m => pick('payer', m.id, m.name, state.payer === m.id)).join('')}</div>`;
+  $('#multi').textContent = state.multi ? '改成一人付' : '不只一人付';
+  $('#multi').hidden = state.members.length < 2;
+  update();
+}
+
+function update() {
+  result = calc(state);
+  const ok = !result.missing;
+  $('#title').textContent = `${state.date || today()} 聚餐`;
+  $('#demo').hidden = !state.demo;
+  $('#custom-row').hidden = state.service !== 'custom';
+  $('#total').textContent = fmt(result.total);
+  $('#ask').hidden = !result.total;
+  state.items.forEach(i => $(`[data-item="${i.id}"] .err`).hidden = !(Number(i.amount) && !i.who.length && state.members.length));
+  $('#pending').hidden = ok;
+  $('#pending').textContent = ok ? '' : `${result.missing[0]}，補齊後就會算出來。`;
+  $('#transfers').innerHTML = !ok ? '' : result.transfers.length
+    ? result.transfers.map(t => `<li><span>${esc(t.from)} → ${esc(t.to)}</span><strong>${fmt(t.amount)}</strong></li>`).join('')
+    : '<li><span>不用互相轉帳</span></li>';
+  $('#shares').innerHTML = !ok ? '' : result.rows.map(r => `<div><dt>${esc(r.name)}${r.ate ? '應付' : '（沒有餐點）'}</dt><dd>${fmt(r.share)}</dd></div>`).join('');
+  $('#copy').hidden = !ok;
+  updateMain();
+  try { localStorage.setItem(KEY, JSON.stringify(state)); } catch {}
+}
+
+function updateMain() {
+  $('#main').classList.toggle('missing', !!result.missing);
+  $('#main').textContent = result.missing ? result.missing[0] : resultSeen ? '分享到 LINE' : '看結果';
+}
+
+function changed() { state.date ||= today(); hideToast(); }
+function hideToast() { $('#toast').hidden = true; undoState = null; clearTimeout(toastTimer); }
+function toast(text, before) {
+  hideToast();
+  undoState = before || null;
+  $('#toast span').textContent = text;
+  $('#toast button').hidden = !before;
+  $('#toast').hidden = false;
+  toastTimer = setTimeout(hideToast, before ? 8000 : 2500);
+}
+const go = sel => $(sel).scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
+
+function press(btn, on) {
+  btn.setAttribute('aria-pressed', on);
+  btn.style.setProperty('--len', 2 * (btn.offsetWidth + btn.offsetHeight));
+  btn.classList.toggle('draw', on);
+}
+
+/* ---------- 操作 ---------- */
+document.addEventListener('click', e => {
+  const btn = e.target.closest('[data-act]');
+  if (!btn) return;
+  const { act, id } = btn.dataset;
+  const item = state.items.find(i => i.id === btn.closest('[data-item]')?.dataset.item);
+  if (act === 'del-member' || act === 'del-item') {
+    const before = JSON.stringify(state);
+    changed();
+    let name;
+    if (act === 'del-member') {
+      name = state.members.find(m => m.id === id).name;
+      state.members = state.members.filter(m => m.id !== id);
+      state.items.forEach(i => i.who = i.who.filter(w => w !== id));
+      delete state.paid[id];
+      if (state.payer === id) state.payer = null;
+      if (state.members.length < 2) state.multi = false;
+    } else {
+      name = item.name || '1 道餐點';
+      state.items = state.items.filter(i => i.id !== id);
+    }
+    render();
+    toast(`已刪除${name}`, before);
+    return;
+  }
+  changed();
+  if (act === 'who') {
+    const on = !item.who.includes(id);
+    item.who = on ? [...item.who, id] : item.who.filter(w => w !== id);
+    press(btn, on);
+  } else if (act === 'all') {
+    const on = item.who.length < state.members.length;
+    item.who = on ? state.members.map(m => m.id) : [];
+    btn.parentElement.querySelectorAll('[data-act=who]').forEach(b => { if ((b.getAttribute('aria-pressed') === 'true') !== on) press(b, on); });
+  } else {
+    state[act] = id;
+    btn.parentElement.querySelectorAll('.pick').forEach(b => press(b, b === btn));
+  }
+  update();
+  if (act === 'service' && id === 'custom') $('#custom').focus();
+});
+
+document.addEventListener('input', e => {
+  const el = e.target;
+  if (el.id === 'new-name') { $('#name-err').hidden = true; return; }
+  changed();
+  if (el.id === 'custom') el.value = state.custom = el.value.replace(/[^\d.]/g, '').replace(/(\..*)\./g, '$1');
+  else if (el.classList.contains('num')) el.value = el.value.replace(/\D/g, '').replace(/^0+(?=\d)/, '');
+  if (el.id === 'discount') state.discount = el.value;
+  if (el.dataset.paid) state.paid[el.dataset.paid] = el.value;
+  if (el.dataset.field) state.items.find(i => i.id === el.closest('[data-item]').dataset.item)[el.dataset.field] = el.value;
+  update();
+});
+
+$('#add-member').addEventListener('submit', e => {
+  e.preventDefault();
+  const name = $('#new-name').value.trim();
+  if (!name) return $('#new-name').focus();
+  if (state.members.some(m => m.name === name)) {
+    $('#name-err').textContent = `已經有${name}了，換個名字才分得出來。`;
+    $('#name-err').hidden = false;
+    return;
+  }
+  changed();
+  state.members.push({ id: uid(), name });
+  $('#new-name').value = '';
+  render();
+  $('#new-name').focus();
+});
+$('#add-item').onclick = () => {
+  changed();
+  const item = blankItem();
+  state.items.push(item);
+  render();
+  $(`[data-item="${item.id}"] .amount`).focus();
+};
+$('#multi').onclick = () => {
+  changed();
+  state.multi = !state.multi;
+  if (state.multi && state.payer && !Object.values(state.paid).some(Number)) state.paid = { [state.payer]: String(result.total) };
+  render();
+};
+const reset = () => { hideToast(); state = empty(); render(); scrollTo(0, 0); $('#new-name').focus({ preventScroll: true }); };
+$('#start').onclick = reset;
+$('#clear').onclick = () => { $('#confirm p').textContent = `清除 ${state.date || today()} 聚餐的所有內容？`; $('#confirm').showModal(); };
+$('#no').onclick = () => $('#confirm').close();
+$('#yes').onclick = () => { $('#confirm').close(); reset(); };
+$('#toast button').onclick = () => { state = JSON.parse(undoState); hideToast(); render(); };
+
+$('#copy').onclick = async () => {
+  try { await navigator.clipboard.writeText(message(state, result)); toast('已複製'); }
+  catch { toast('這個瀏覽器不能複製，請改用分享到 LINE'); }
+};
+$('#main').onclick = () => {
+  if (result.missing) go(result.missing[1]);
+  else if (!resultSeen) go('#s-result');
+  else window.open('https://line.me/R/share?text=' + encodeURIComponent(message(state, result)), '_blank', 'noopener');
+};
+new IntersectionObserver(([e]) => { resultSeen = e.isIntersecting; updateMain(); }, { rootMargin: '0px 0px -84px 0px', threshold: .6 }).observe($('#transfers'));
+
+render();
+</script>
+</body>
+</html>
