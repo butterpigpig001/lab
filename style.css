@@ -66,9 +66,9 @@ section h2 { margin: 0 0 14px; font-size: 20px; }
 #transfers, #shares { display: grid; gap: 8px; }
 #transfers { margin-top: 8px; }
 .transfer-row, .share-row { display: flex; min-width: 0; align-items: center; justify-content: space-between; gap: 12px; }
-.transfer-row { min-height: 68px; }
-.transfer-row span { min-width: 0; overflow-wrap: anywhere; font-size: 20px; }
-.transfer-row strong { flex: none; color: var(--coral); font-size: 56px; font-weight: 300; line-height: 1.15; font-variant-numeric: tabular-nums; }
+.transfer-row { min-height: 68px; flex-direction: column; align-items: stretch; justify-content: flex-start; gap: 4px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.transfer-row span { display: block; width: 100%; min-width: 0; overflow-wrap: anywhere; font-size: 20px; line-height: 1.2; }
+.transfer-row strong { align-self: flex-start; max-width: 100%; color: var(--coral); font-size: 56px; font-weight: 300; line-height: 1.15; font-variant-numeric: tabular-nums; white-space: nowrap; }
 #transfers > p { margin: 16px 0; font-size: 20px; }
 #shares { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); }
 .share-row { min-height: 36px; font-size: 17px; }
@@ -103,7 +103,7 @@ section h2 { margin: 0 0 14px; font-size: 20px; }
 .reminder { display: grid; grid-template-columns: 1fr auto auto; align-items: center; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--line); }
 .reminder p { margin: 0; font-size: 17px; }
 .reminder button { min-height: 44px; padding: 0 10px; }
-.bottom { display: grid; grid-template-columns: minmax(0, 1fr) minmax(120px, 42%); align-items: center; column-gap: 12px; flex: none; padding: 8px 20px calc(8px + env(safe-area-inset-bottom)); background: var(--deep); }
+.bottom { display: grid; grid-template-columns: minmax(0, 1fr) minmax(120px, 36%); align-items: center; column-gap: 12px; flex: none; padding: 8px 20px calc(8px + env(safe-area-inset-bottom)); background: var(--deep); }
 .total-block { min-width: 0; }
 .total-line { display: flex; align-items: baseline; justify-content: flex-start; gap: 6px; font-size: 17px; white-space: nowrap; }
 .total-line > span { flex: none; }

@@ -154,9 +154,20 @@ class ItemTests(AppTest):
     def test_bottom_height_with_large_total(self):
         p = self.page
         p.set_viewport_size({'width': 375, 'height': 640})
-        self.keys('79999992')
+        members = [{'id': str(i + 1), 'name': f'成員{i + 1}'} for i in range(12)]
+        items = [{'id': str(i + 13), 'name': f'餐點{i + 1}', 'amount': '9999999', 'who': ['1']}
+                 for i in range(12)]
+        p.evaluate("localStorage.removeItem('dinner-split')")
+        self.seed(members=members, items=items, nextId=25, payer='1')
+        p.reload()
         box = p.locator('.bottom').bounding_box()
         self.assertLessEqual(box['height'], 80)
+        self.assertEqual(p.locator('#total').inner_text(), '119,999,988')
+        total = p.locator('#total').bounding_box()
+        main = p.locator('#main').bounding_box()
+        self.assertFalse(total['x'] < main['x'] + main['width'] and total['x'] + total['width'] > main['x'] and
+                         total['y'] < main['y'] + main['height'] and total['y'] + total['height'] > main['y'],
+                         f'total={total}, main={main}, bottom={box}')
         self.assertLessEqual(p.locator('body').evaluate('(el) => el.scrollWidth'), 375)
 
     def test_delete_blank(self):
