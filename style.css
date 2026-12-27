@@ -32,6 +32,32 @@ h1 { margin: 0; padding: 10px 0 8px; font-size: 26px; font-weight: 700; line-hei
 #toast button { min-height: 44px; padding: 0 10px; border-bottom: 1px solid var(--line); border-radius: 0; color: var(--ink); }
 .pages { min-height: 0; flex: 1; overflow: auto; overscroll-behavior: contain; padding: 12px 20px 16px; }
 section { min-height: 1px; }
+#page-items { height: 100%; min-height: 0; flex-direction: column; overflow: hidden; }
+#page-items:not([hidden]) { display: flex; }
+.app.items-active .pages { overflow: hidden; padding: 0; }
+#items { min-height: 48px; flex: 1; overflow-y: auto; overscroll-behavior: contain; padding: 0 12px 8px; background: var(--deep); }
+#items .item-row { display: grid; width: 100%; min-height: 48px; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) auto; align-items: center; gap: 10px; margin: 0 0 4px; padding: 0 10px; border: 0; border-radius: 8px; background: transparent; text-align: left; }
+#items .item-row[aria-current="true"] { background: var(--key); }
+#items .item-row span, #items .item-row small { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#items .item-row small { color: var(--soft); font-size: 15px; }
+#items .item-row small.empty { color: var(--alert); }
+#items .item-row strong { font-variant-numeric: tabular-nums; }
+#items .empty-note { margin: 0; padding: 12px 8px; color: var(--soft); }
+.dish-entry { display: flex; min-height: 66px; align-items: center; gap: 12px; padding: 4px 20px 0; }
+#dish-name { min-width: 0; min-height: 48px; flex: 1; padding: 0 2px; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; background: transparent; font-size: 17px; }
+#dish-name::placeholder { color: var(--soft); }
+#amount { min-width: 1ch; color: var(--ink); font-size: 52px; font-weight: 300; line-height: 1.25; font-variant-numeric: tabular-nums; text-align: right; }
+#amount.zero { color: var(--soft); }
+#who { display: flex; flex-wrap: wrap; gap: 8px; max-height: 120px; overflow-y: auto; overscroll-behavior: contain; padding: 8px 12px; }
+#who button { min-width: 0; min-height: 48px; flex: 1 0 auto; padding: 0 12px; background: var(--key); }
+#who button[aria-pressed="true"] { border-color: var(--coral); background: var(--coral); color: var(--deep); font-weight: 700; }
+#who .no-members { width: 100%; margin: 0; padding: 10px 8px; color: var(--soft); }
+#pad { display: grid; flex: none; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; padding: 0 12px 10px; }
+#pad button { min-width: 0; min-height: 50px; background: var(--key); font-size: 22px; font-variant-numeric: tabular-nums; }
+#pad button:active { background: var(--line); }
+#pad .fn, #pad #all, #pad #delete-item { background: transparent; box-shadow: inset 0 0 0 1px var(--line); font-size: 17px; }
+#pad #save { grid-column: span 2; background: var(--ink); color: var(--deep); font-size: 17px; font-weight: 700; }
+#pad #save[aria-disabled="true"] { background: transparent; box-shadow: inset 0 0 0 1px var(--line); color: var(--alert); font-weight: 400; }
 section h2 { margin: 0 0 14px; font-size: 20px; }
 #members { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
 #members li { display: flex; min-height: 48px; align-items: center; gap: 10px; padding: 0 10px 0 14px; border-radius: 8px; background: var(--key); }
@@ -48,7 +74,8 @@ section h2 { margin: 0 0 14px; font-size: 20px; }
 .reminder button { min-height: 44px; padding: 0 10px; }
 .bottom { display: grid; grid-template-columns: minmax(0, 1fr) minmax(120px, 42%); align-items: center; column-gap: 12px; flex: none; padding: 8px 20px calc(8px + env(safe-area-inset-bottom)); background: var(--deep); }
 .total-block { min-width: 0; }
-.total-line { display: flex; align-items: baseline; justify-content: space-between; font-size: 17px; }
+.total-line { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; font-size: 17px; white-space: nowrap; }
+.total-line > span { flex: none; }
 .total-line strong { font-size: 24px; font-variant-numeric: tabular-nums; }
 #check-bill { margin: 3px 0 0; color: var(--soft); font-size: 14px; }
 #main { width: 100%; min-height: 52px; margin: 0; padding: 6px 10px; border: 0; background: var(--coral); color: var(--deep); font-size: 17px; font-weight: 700; overflow-wrap: anywhere; }
@@ -62,5 +89,7 @@ dialog::backdrop { background: rgb(0 0 0 / 65%); }
 
 @media (max-height: 680px) {
   .pages { padding-top: 8px; }
+  #page-items { padding-top: 8px; }
+  #pad { padding-bottom: 6px; }
   #clear { margin-top: 12px; }
 }

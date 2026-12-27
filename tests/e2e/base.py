@@ -96,3 +96,18 @@ class AppTest(unittest.TestCase):
 
     def main_text(self):
         return self.page.locator('#main').inner_text().strip()
+
+    def keys(self, value):
+        for key in value:
+            self.page.get_by_role('button', name=key, exact=True).click()
+
+    def who(self, *names):
+        for name in names:
+            self.page.get_by_role('group', name='誰吃的').get_by_role('button', name=name, exact=True).click()
+
+    def dish(self, amount, *names, name=''):
+        if name:
+            self.page.locator('#dish-name').fill(name)
+        self.keys(amount)
+        self.who(*names)
+        self.page.locator('#save').click()

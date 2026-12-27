@@ -1,6 +1,7 @@
-import { calculate, formatMoney } from './split.js';
+import { calculate, filledItems, formatMoney, isBlankItem, itemLabel } from './split.js';
 import {
-  acceptReminder, addMember, createState, dismissReminder, nameError, nextItem, parseState, removeMember, stampDate,
+  acceptReminder, addMember, createState, dismissReminder, nameError, nextItem, parseState, removeItem, removeMember,
+  setItemName, stampDate, pressKey, toggleAll, toggleWho,
 } from './state.js';
 
 let state;
@@ -10,6 +11,7 @@ let undo = null;
 let toastTimer = null;
 let undoTimer = null;
 let storage = null;
+let renderedCurrent = null;
 try {
   storage = window.localStorage;
   state = parseState(storage.getItem('dinner-split')) || createState();
@@ -74,9 +76,9 @@ function selectNext() {
   render();
 }
 
-function commit(next, undoText = null) {
+function commit(next, undoText = null, previousCurrentId = currentId) {
   if (next === state) return false;
-  const previous = { state, currentId };
+  const previous = { state, currentId: previousCurrentId };
   clearToast();
   state = stampDate(next, localDate());
   persist();
@@ -86,7 +88,9 @@ function commit(next, undoText = null) {
 }
 
 function render() {
-  const focused = document.activeElement?.id;
+  const activeElement = document.activeElement;
+  const focused = activeElement?.id;
+  const focusKey = activeElement?.dataset.focusKey;
   $('#title').textContent = `${state.date || localDate()} 聚餐`;
   document.querySelectorAll('nav button[data-tab]').forEach(button => {
     if (button.dataset.tab === tab) button.setAttribute('aria-current', 'step');
@@ -95,6 +99,74 @@ function render() {
   for (const name of ['members', 'items', 'payment', 'result']) {
     $(`#page-${name}`).hidden = name !== tab;
   }
+  $('.app').classList.toggle('items-active', tab === 'items');
+
+  const itemList = $('#items');
+  itemList.replaceChildren();
+  const visibleItems = filledItems(state);
+  if (!visibleItems.length) {
+    const note = document.createElement('p');
+    note.className = 'empty-note';
+    note.textContent = '照著帳單，一道一道按。';
+    itemList.append(note);
+  } else {
+    visibleItems.forEach(item => {
+      const row = document.createElement('button');
+      row.type = 'button';
+      row.className = 'item-row';
+      row.dataset.itemId = item.id;
+      row.dataset.focusKey = `item:${item.id}`;
+      row.setAttribute('aria-current', String(item.id === currentId));
+      const label = document.createElement('span');
+      label.textContent = itemLabel(state, item);
+      const who = document.createElement('small');
+      const all = state.members.length > 1 && item.who.length === state.members.length;
+      who.textContent = all ? '全部的人' : item.who.length
+        ? item.who.map(id => state.members.find(member => member.id === id)?.name).filter(Boolean).join('、')
+        : '還沒選誰吃';
+      if (!item.who.length) who.className = 'empty';
+      const amount = document.createElement('strong');
+      amount.textContent = item.amount ? formatMoney(Number(item.amount)) : '';
+      row.append(label, who, amount);
+      row.addEventListener('click', () => { currentId = item.id; render(); });
+      itemList.append(row);
+    });
+  }
+  if (tab === 'items' && (renderedCurrent !== currentId || renderedCurrent === null)) {
+    const selectedRow = [...itemList.querySelectorAll('.item-row')].find(row => row.dataset.itemId === currentId);
+    if (selectedRow) selectedRow.scrollIntoView({ block: 'nearest' });
+    else itemList.scrollTop = itemList.scrollHeight;
+  }
+  renderedCurrent = currentId;
+  const currentItem = state.items.find(item => item.id === currentId) || state.items.at(-1);
+  const dishName = $('#dish-name');
+  if (dishName.value !== currentItem.name) dishName.value = currentItem.name;
+  const amountText = currentItem.amount ? formatMoney(Number(currentItem.amount)) : '0';
+  $('#amount').textContent = amountText;
+  $('#amount').classList.toggle('zero', !currentItem.amount);
+  const whoGroup = $('#who');
+  whoGroup.replaceChildren();
+  if (!state.members.length) {
+    const note = document.createElement('p');
+    note.className = 'no-members';
+    note.textContent = '先到「誰有來」加入名字';
+    whoGroup.append(note);
+  } else {
+    for (const member of state.members) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.textContent = member.name;
+      button.setAttribute('aria-pressed', String(currentItem.who.includes(member.id)));
+      button.dataset.focusKey = `who:${member.id}`;
+      button.addEventListener('click', () => commit(toggleWho(state, currentId, member.id)));
+      whoGroup.append(button);
+    }
+  }
+  const why = !currentItem.amount ? '先按金額' : !currentItem.who.length ? '再選誰吃的' : '';
+  const save = $('#save');
+  save.textContent = why || '記好，下一道';
+  save.setAttribute('aria-disabled', String(Boolean(why)));
+  $('#all').disabled = !state.members.length;
 
   const list = $('#members');
   list.replaceChildren();
@@ -144,7 +216,10 @@ function render() {
   main.classList.toggle('missing', Boolean(result.missing));
   main.textContent = result.missing?.text ?? '看結果';
   $('#name-error').hidden = !$('#name-error').textContent;
-  if (focused && document.getElementById(focused)) document.getElementById(focused).focus({ preventScroll: true });
+  if (focusKey) {
+    const escaped = CSS.escape(focusKey);
+    document.querySelector(`[data-focus-key="${escaped}"]`)?.focus({ preventScroll: true });
+  } else if (focused && document.getElementById(focused)) document.getElementById(focused).focus({ preventScroll: true });
 }
 
 $('#member-form').addEventListener('submit', event => {
@@ -178,9 +253,43 @@ document.querySelectorAll('nav button[data-tab]').forEach(button => {
 $('#main').addEventListener('click', () => {
   const missing = calculate(state).missing;
   if (!missing) { tab = 'result'; render(); return; }
+  if (missing.itemId) currentId = missing.itemId;
   tab = missing.kind === 'members' ? 'members'
     : ['items', 'amount', 'who'].includes(missing.kind) ? 'items' : 'payment';
   render();
+});
+
+$('#dish-name').addEventListener('input', event => {
+  const next = setItemName(state, currentId, event.currentTarget.value);
+  if (next !== state) commit(next);
+});
+
+$('#pad').addEventListener('click', event => {
+  const key = event.target.closest('[data-key]')?.dataset.key;
+  if (key) commit(pressKey(state, currentId, key));
+});
+$('#all').addEventListener('click', () => commit(toggleAll(state, currentId)));
+$('#delete-item').addEventListener('click', () => {
+  const selected = state.items.find(item => item.id === currentId);
+  if (!selected || isBlankItem(selected)) return;
+  const previousCurrentId = currentId;
+  const message = selected.name.trim() || ' 1 道餐點';
+  const next = removeItem(state, currentId);
+  currentId = next.items.at(-1).id;
+  commit(next, `已刪除${message}`, previousCurrentId);
+});
+$('#save').addEventListener('click', () => {
+  const item = state.items.find(candidate => candidate.id === currentId);
+  if (item?.amount && item.who.length) selectNext();
+});
+
+document.addEventListener('keydown', event => {
+  if (tab !== 'items' || $('#confirm').open || event.target.matches('input') ||
+      event.ctrlKey || event.metaKey || event.altKey) return;
+  const key = /^\d$/.test(event.key) ? event.key : event.key === 'Backspace' ? 'back' : null;
+  if (!key) return;
+  event.preventDefault();
+  commit(pressKey(state, currentId, key));
 });
 
 $('#clear').addEventListener('click', () => {
