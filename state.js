@@ -21,7 +21,7 @@ export function stampDate(state, today) {
   return { ...state, date: today };
 }
 
-const cleanName = raw => String(raw).toWellFormed().trim();
+const cleanName = raw => [...String(raw).toWellFormed().trim()].slice(0, 20).join('').trim();
 
 export function nameError(state, raw) {
   const name = cleanName(raw);
@@ -31,10 +31,24 @@ export function nameError(state, raw) {
 }
 
 export function addMember(state, raw) {
-  const name = [...cleanName(raw)].slice(0, 20).join('');
+  const name = cleanName(raw);
   if (!name || nameError(state, name)) return state;
   const member = { id: String(state.nextId), name };
-  return { ...state, members: [...state.members, member], nextId: state.nextId + 1 };
+  const reminderItemIds = state.items
+    .filter(item => item.who.length >= 2 && state.members.every(existing =>
+      item.who.includes(existing.id) || state.reminders.some(reminder =>
+        reminder.memberId === existing.id && reminder.itemIds.includes(item.id))))
+    .map(item => item.id);
+  const reminders = reminderItemIds.length
+    ? [...state.reminders, { memberId: member.id, itemIds: reminderItemIds }]
+    : state.reminders;
+  return { ...state, members: [...state.members, member], nextId: state.nextId + 1, reminders };
+}
+
+function withoutReminderItems(reminders, itemId) {
+  return reminders
+    .map(reminder => ({ ...reminder, itemIds: reminder.itemIds.filter(id => id !== itemId) }))
+    .filter(reminder => reminder.itemIds.length > 0);
 }
 
 export function removeMember(state, id) {
@@ -47,7 +61,8 @@ export function removeMember(state, id) {
   delete paid[id];
   const payer = state.payer === id ? null : state.payer;
   const multi = members.length < 2 ? false : state.multi;
-  return { ...state, members, items, paid, payer, multi };
+  const reminders = state.reminders.filter(reminder => reminder.memberId !== id);
+  return { ...state, members, items, paid, payer, multi, reminders };
 }
 
 export function setItemName(state, itemId, raw) {
@@ -90,7 +105,7 @@ export function toggleWho(state, itemId, memberId) {
     : [...item.who, memberId];
   const items = state.items.slice();
   items[index] = { ...item, who };
-  return { ...state, items };
+  return { ...state, items, reminders: withoutReminderItems(state.reminders, itemId) };
 }
 
 export function toggleAll(state, itemId) {
@@ -103,7 +118,7 @@ export function toggleAll(state, itemId) {
   if (who.length === item.who.length && who.every((id, i) => id === item.who[i])) return state;
   const items = state.items.slice();
   items[index] = { ...item, who };
-  return { ...state, items };
+  return { ...state, items, reminders: withoutReminderItems(state.reminders, itemId) };
 }
 
 const blankItem = id => ({ id: String(id), name: '', amount: '', who: [] });
@@ -122,7 +137,7 @@ export function removeItem(state, itemId) {
     items = [...items, blankItem(nextId)];
     nextId += 1;
   }
-  return { ...state, items, nextId };
+  return { ...state, items, nextId, reminders: withoutReminderItems(state.reminders, itemId) };
 }
 
 export function setService(state, value) {
@@ -174,4 +189,78 @@ export function setPaid(state, memberId, raw) {
   const amount = normalizeInteger(raw, 10);
   if (amount === null || state.paid[memberId] === amount) return state;
   return { ...state, paid: { ...state.paid, [memberId]: amount } };
+}
+
+export function acceptReminder(state, memberId) {
+  const reminder = state.reminders.find(candidate => candidate.memberId === memberId);
+  if (!reminder) return state;
+  const itemIds = new Set(reminder.itemIds);
+  const items = state.items.map(item => itemIds.has(item.id) && !item.who.includes(memberId)
+    ? { ...item, who: [...item.who, memberId] }
+    : item);
+  return { ...state, items, reminders: state.reminders.filter(candidate => candidate.memberId !== memberId) };
+}
+
+export function dismissReminder(state, memberId) {
+  if (!state.reminders.some(reminder => reminder.memberId === memberId)) return state;
+  return { ...state, reminders: state.reminders.filter(reminder => reminder.memberId !== memberId) };
+}
+
+export function parseState(text) {
+  try {
+    if (typeof text !== 'string') return null;
+    const state = JSON.parse(text);
+    if (!state || typeof state !== 'object' || Array.isArray(state)) return null;
+    const keys = ['date', 'members', 'items', 'service', 'custom', 'discount', 'multi', 'payer', 'paid', 'reminders', 'nextId'];
+    if (Object.keys(state).length !== keys.length || keys.some(key => !Object.hasOwn(state, key))) return null;
+    if (!(state.date === null || (typeof state.date === 'string' && /^\d{1,2}\/\d{1,2}$/.test(state.date)))) return null;
+    if (!Array.isArray(state.members) || !Array.isArray(state.items) || !Array.isArray(state.reminders)) return null;
+    if (!['none', '10', 'custom'].includes(state.service) || typeof state.multi !== 'boolean') return null;
+    if (typeof state.custom !== 'string' || !/^\d{0,3}(?:\.\d?)?$/.test(state.custom) || Number(state.custom || 0) > 100) return null;
+    if (typeof state.discount !== 'string' || !/^(?:0|[1-9]\d{0,6})?$/.test(state.discount)) return null;
+    if (state.payer !== null && typeof state.payer !== 'string') return null;
+    if (!Number.isSafeInteger(state.nextId) || state.nextId < 1) return null;
+    const memberIds = new Set();
+    const memberNames = new Set();
+    let maxId = 0;
+    for (const member of state.members) {
+      if (!member || typeof member !== 'object' || Array.isArray(member) || typeof member.id !== 'string' || !/^\d+$/.test(member.id) ||
+          typeof member.name !== 'string' || !member.name.trim() || member.name !== member.name.trim() || [...member.name].length > 20) return null;
+      if (memberIds.has(member.id) || memberNames.has(member.name)) return null;
+      memberIds.add(member.id); memberNames.add(member.name); maxId = Math.max(maxId, Number(member.id));
+    }
+    const itemIds = new Set();
+    for (const item of state.items) {
+      if (!item || typeof item !== 'object' || Array.isArray(item) || typeof item.id !== 'string' || !/^\d+$/.test(item.id) ||
+          typeof item.name !== 'string' || typeof item.amount !== 'string' || !/^(?:|[1-9]\d{0,6})$/.test(item.amount) || !Array.isArray(item.who)) return null;
+      if (itemIds.has(item.id)) return null;
+      itemIds.add(item.id); maxId = Math.max(maxId, Number(item.id));
+      const selected = new Set();
+      for (const id of item.who) {
+        if (typeof id !== 'string' || !memberIds.has(id) || selected.has(id)) return null;
+        selected.add(id);
+      }
+    }
+    if (!state.items.length || state.nextId <= maxId) return null;
+    if (state.payer !== null && !memberIds.has(state.payer)) return null;
+    if (state.multi && state.members.length < 2) return null;
+    if (!state.paid || typeof state.paid !== 'object' || Array.isArray(state.paid)) return null;
+    for (const [id, amount] of Object.entries(state.paid)) {
+      if (!memberIds.has(id) || typeof amount !== 'string' || !/^(?:|0|[1-9]\d{0,9})$/.test(amount)) return null;
+    }
+    const reminderMembers = new Set();
+    for (const reminder of state.reminders) {
+      if (!reminder || typeof reminder !== 'object' || Array.isArray(reminder) || typeof reminder.memberId !== 'string' ||
+          !memberIds.has(reminder.memberId) || reminderMembers.has(reminder.memberId) || !Array.isArray(reminder.itemIds) || !reminder.itemIds.length) return null;
+      reminderMembers.add(reminder.memberId);
+      const remindedItems = new Set();
+      for (const id of reminder.itemIds) {
+        if (typeof id !== 'string' || !itemIds.has(id) || remindedItems.has(id)) return null;
+        remindedItems.add(id);
+      }
+    }
+    return state;
+  } catch {
+    return null;
+  }
 }

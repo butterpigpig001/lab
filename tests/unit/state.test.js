@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {
   addMember, createState, nameError, nextItem, pressKey, removeItem,
   removeMember, setCustom, setDiscount, setItemName, setMulti, setPaid, setPayer,
-  setService, stampDate, toggleAll, toggleWho,
+  setService, stampDate, toggleAll, toggleWho, acceptReminder, dismissReminder, parseState,
 } from '../../state.js';
 import { makeState } from './fixtures.js';
 import { isBlankItem } from '../../split.js';
@@ -44,6 +44,12 @@ test('加入成員', () => {
   assert.equal(nameError(s, ' 小明 '), '已經有小明了，換個名字才分得出來。');
   assert.equal(nameError(s, '小華'), null);
   assert.equal(addMember(s, '字'.repeat(25)).members[1].name.length, 20);
+  const truncated = addMember(createState(), '字'.repeat(19) + ' 尾巴');
+  assert.equal(truncated.members[0].name, '字'.repeat(19));
+  assert.deepEqual(parseState(JSON.stringify(truncated)), truncated);
+  const full = addMember(createState(), '字'.repeat(20));
+  assert.equal(addMember(full, '字'.repeat(25)), full);
+  assert.equal(nameError(full, '字'.repeat(25)), `已經有${'字'.repeat(20)}了，換個名字才分得出來。`);
 });
 
 test('移除成員', () => {
@@ -108,4 +114,93 @@ test('餐點名稱、選人與付款設定不可變更原 state', () => {
   assert.equal(toggleWho(s, id, '1').items[0].who[0], '1');
   assert.equal(setPayer(s, '1').payer, '1');
   assert.equal(s.items[0].who.length, 0);
+});
+
+const two = ['小明', '小華'];
+const shared = () => makeState({ members: two, items: [[100, two], [200, two], [300, two]] });
+const memberId = (s, name) => s.members.find(m => m.name === name).id;
+const reminderCounts = s => s.reminders.map(r => [s.members.find(m => m.id === r.memberId).name, r.itemIds.length]);
+
+test('補加成員時提醒，不自動算進去', () => {
+  const s = addMember(shared(), '小美');
+  assert.deepEqual(reminderCounts(s), [['小美', 3]]);
+  assert.deepEqual(s.items.map(i => i.who.length), [2, 2, 2]);
+});
+
+test('一起算與不用', () => {
+  const s = addMember(shared(), '小美');
+  const yes = acceptReminder(s, memberId(s, '小美'));
+  assert.deepEqual([yes.items.map(i => i.who.length), yes.reminders], [[3, 3, 3], []]);
+  const no = dismissReminder(s, memberId(s, '小美'));
+  assert.deepEqual([no.items, no.reminders], [s.items, []]);
+  assert.deepEqual(addMember(no, '阿強').reminders, []);
+});
+
+test('連續加入多人，可分別決定', () => {
+  let s = addMember(addMember(shared(), '小美'), '阿強');
+  assert.deepEqual(reminderCounts(s), [['小美', 3], ['阿強', 3]]);
+  s = acceptReminder(s, memberId(s, '小美'));
+  assert.deepEqual(reminderCounts(s), [['阿強', 3]]);
+});
+
+test('沒有全部平分就不提醒', () => {
+  assert.deepEqual(addMember(makeState({ members: M, items: [[100, two]] }), '阿強').reminders, []);
+  assert.deepEqual(addMember(makeState({ members: ['小明'], items: [[100, ['小明']]] }), '小華').reminders, []);
+});
+
+test('手動改勾選或刪除餐點時，道數減少', () => {
+  let s = addMember(addMember(shared(), '小美'), '阿強');
+  s = toggleWho(s, '3', '1');
+  assert.deepEqual(reminderCounts(s), [['小美', 2], ['阿強', 2]]);
+  s = removeItem(s, '4');
+  assert.deepEqual(reminderCounts(s), [['小美', 1], ['阿強', 1]]);
+  s = toggleAll(s, '5');
+  assert.deepEqual(s.reminders, []);
+});
+
+test('移除成員時移除提醒', () => {
+  const s = addMember(shared(), '小美');
+  assert.deepEqual(removeMember(s, memberId(s, '小美')).reminders, []);
+});
+
+test('保存的內容可以還原，包含修改函式可產生的部分輸入', () => {
+  const s = addMember(shared(), '小美');
+  assert.deepEqual(parseState(JSON.stringify(s)), s);
+  assert.deepEqual(parseState(JSON.stringify(createState())), createState());
+  const dotService = setCustom(s, '.');
+  assert.deepEqual(parseState(JSON.stringify(dotService)), dotService);
+  const partial = setPaid(setCustom(setPaid(s, '1', ''), '8.'), '2', '1234567890');
+  assert.deepEqual(parseState(JSON.stringify(partial)), partial);
+  const emptyAdvance = setPaid(partial, '2', '');
+  assert.deepEqual(parseState(JSON.stringify(emptyAdvance)), emptyAdvance);
+});
+
+test('損壞的內容會被拒絕', () => {
+  for (const t of [null, '', '{', 'null', '[]', '{}', '"x"']) assert.equal(parseState(t), null, String(t));
+  const broken = {
+    '參照不存在的成員': s => { s.items[0].who = ['99']; },
+    '重複勾選': s => { s.items[0].who = ['1', '1']; },
+    '代墊人不存在': s => { s.payer = '99'; },
+    '代墊金額的成員不存在': s => { s.paid = { 99: '1' }; },
+    '提醒的成員不存在': s => { s.reminders[0].memberId = '99'; },
+    '提醒的餐點不存在': s => { s.reminders[0].itemIds = ['99']; },
+    '金額不是字串': s => { s.items[0].amount = 100; },
+    '金額格式不對': s => { s.items[0].amount = '-1'; },
+    '服務費選項不對': s => { s.service = '20'; },
+    '自訂服務費超過 100': s => { s.custom = '101'; },
+    '折扣格式不對': s => { s.discount = '1.5'; },
+    '日期格式不對': s => { s.date = '<b>'; },
+    '名字空白': s => { s.members[0].name = ' '; },
+    '名字重複': s => { s.members[1].name = '小明'; },
+    'id 重複': s => { s.items[1].id = s.items[0].id; },
+    'nextId 會重複': s => { s.nextId = 1; },
+    '沒有餐點': s => { s.items = []; s.reminders = []; },
+    '一個人卻是多人代墊': s => { Object.assign(s, makeState({ members: ['小明'] }), { multi: true }); },
+    '缺少欄位': s => { delete s.paid; },
+  };
+  for (const [name, mutate] of Object.entries(broken)) {
+    const s = structuredClone(addMember(shared(), '小美'));
+    mutate(s);
+    assert.equal(parseState(JSON.stringify(s)), null, name);
+  }
 });
